@@ -1,0 +1,225 @@
+@import "tailwindcss";
+
+/* Class-based dark theme (persisted via ThemeProvider). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---------------------------------------------------------------------------
+   Design tokens — PRD §4.3
+   Change values here to re-theme the whole product.
+--------------------------------------------------------------------------- */
+:root {
+  /* Brand */
+  --navy: #101c2c;
+  --green: #168568;
+
+  /* Surfaces & text */
+  --bg: #f4f6f8;
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --text: #182230;
+  --text-secondary: #667085;
+  --text-muted: #98a2b3;
+
+  /* Semantic states */
+  --success: #16a36a;
+  --warning: #e9a23b;
+  --error: #dc5555;
+  --info: #4388d6;
+
+  /* Lines & fills */
+  --border: #e4e7ec;
+  --border-strong: #d0d5dd;
+  --muted: #f2f4f7;
+  --muted-strong: #eaecf0;
+
+  /* Accents derived from the brand */
+  --primary-soft: #e7f4f0;
+  --primary-softer: #f2faf7;
+  --navy-soft: #1e2c40;
+  --success-soft: #e6f6ef;
+  --warning-soft: #fdf3e3;
+  --error-soft: #fdecec;
+  --info-soft: #eaf2fb;
+
+  /* Focus ring */
+  --ring: rgba(22, 133, 104, 0.35);
+
+  /* Elevation — subtle, restrained (PRD §4.5) */
+  --shadow-card: 0 1px 2px rgba(16, 28, 44, 0.04), 0 6px 20px rgba(16, 28, 44, 0.05);
+  --shadow-pop: 0 12px 32px rgba(16, 28, 44, 0.14);
+  --shadow-fab: 0 8px 24px rgba(22, 133, 104, 0.35);
+
+  /* Radii — card radius 14–18px (PRD §4.5) */
+  --radius-card: 16px;
+  --radius-control: 10px;
+
+  color-scheme: light;
+}
+
+.dark {
+  --navy: #e8eef6;
+  --green: #2bab8a;
+
+  --bg: #0b1421;
+  --surface: #131f31;
+  --surface-raised: #18263b;
+  --text: #e9eef5;
+  --text-secondary: #9aa8bb;
+  --text-muted: #6d7c90;
+
+  --success: #34c98d;
+  --warning: #f0b457;
+  --error: #ef7575;
+  --info: #6aa9e8;
+
+  --border: #23334a;
+  --border-strong: #2e405c;
+  --muted: #16233a;
+  --muted-strong: #1c2b44;
+
+  --primary-soft: #12312a;
+  --primary-softer: #0f2822;
+  --navy-soft: #1a2739;
+  --success-soft: #102c24;
+  --warning-soft: #2f2513;
+  --error-soft: #321a1c;
+  --info-soft: #14263d;
+
+  --ring: rgba(43, 171, 138, 0.4);
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 20px rgba(0, 0, 0, 0.25);
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.5);
+  --shadow-fab: 0 8px 24px rgba(43, 171, 138, 0.3);
+
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-ink: var(--text);
+  --color-ink-secondary: var(--text-secondary);
+  --color-ink-muted: var(--text-muted);
+  --color-navy: var(--navy);
+  --color-primary: var(--green);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-error: var(--error);
+  --color-info: var(--info);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-muted: var(--muted);
+  --color-muted-strong: var(--muted-strong);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-softer: var(--primary-softer);
+  --color-success-soft: var(--success-soft);
+  --color-warning-soft: var(--warning-soft);
+  --color-error-soft: var(--error-soft);
+  --color-info-soft: var(--info-soft);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --radius-card: 16px;
+  --radius-control: 10px;
+}
+
+/* ---------------------------------------------------------------------------
+   Base
+--------------------------------------------------------------------------- */
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overscroll-behavior-y: none;
+}
+
+/* Financial figures: tabular numerals (PRD §4.4) */
+.money,
+input[inputmode="decimal"],
+.tnum {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+/* Never tiny text for money (PRD §4.4) */
+.amount {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* Focus — always visible for keyboard users (PRD §4.5) */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+  border-radius: var(--radius-control);
+}
+
+/* Smooth, restrained transitions (PRD §4.5) */
+button,
+a,
+input,
+select,
+textarea {
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease,
+    opacity 0.15s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Hide scrollbars on horizontal filter rails but keep scrolling */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Safe-area insets for the mobile bottom nav / FAB */
+.safe-bottom {
+  padding-bottom: max(env(safe-area-inset-bottom), 0px);
+}
+
+/* ---------------------------------------------------------------------------
+   Print — receipts and reports (PRD §10.1 / §10.2)
+--------------------------------------------------------------------------- */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .print-card {
+    box-shadow: none !important;
+    border: 1px solid #d0d5dd !important;
+    break-inside: avoid;
+  }
+  main {
+    padding: 0 !important;
+  }
+}
