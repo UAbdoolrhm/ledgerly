@@ -83,3 +83,5 @@ See `docs/ARCHITECTURE.md` § Deployment for environment separation, HTTPS/cooki
 - [`docs/API.md`](docs/API.md) — API reference
 - [`docs/DATABASE.md`](docs/DATABASE.md) — schema reference
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — architecture, offline sync, deployment
+- [`docs/FRONTEND.md`](docs/FRONTEND.md) — frontend structure, design system, PWA and testing
+- [`docs/LOCAL_DEV_DB.md`](docs/LOCAL_DEV_DB.md) — local PostgreSQL setup used in development
