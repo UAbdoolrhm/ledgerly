@@ -1,0 +1,23 @@
+# Ruff configuration for the Ledgerly backend.
+line-length = 100
+target-version = "py312"
+exclude = [".venv", "__pycache__", ".pytest_cache", ".ruff_cache", "migrations"]
+
+[lint]
+# Default ruff rules plus import sorting (I) — keep the gate strict but
+# compatible with FastAPI idioms.
+select = ["E", "F", "W", "I", "UP", "B", "RUF", "SIM"]
+ignore = [
+    # FastAPI dependency injection puts calls in defaults by design.
+    "B008",
+    # pydantic/FastAPI handler bodies are intentionally flat.
+    "SIM117",
+    # PEP 695 generics are unsafe fixes around Pydantic's Generic[T]
+    # subclassing; keep the explicit Generic form.
+    "UP046",
+    "UP047",
+]
+
+[lint.per-file-ignores]
+# Test modules use fixtures, dynamic imports and generous asserts.
+"tests/*" = ["B011", "RUF015", "SIM108"]
