@@ -3,7 +3,10 @@
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { paymentService } from "@/services/sales";
+import { savePayment } from "@/offline/save-payment";
+import { makeScope } from "@/offline/types";
+import { useAuth } from "@/hooks/use-auth";
+import { useSync } from "@/hooks/use-sync";
 import { errorMessage, fieldErrorsFrom } from "@/services/client";
 import { formatMoney, toDecimal } from "@/lib/money";
 import { PAYMENT_METHODS, paymentMethodLabel } from "@/lib/units";
@@ -38,7 +41,12 @@ export function RecordPaymentDialog({
   onRecorded: () => void;
 }) {
   const { toast } = useToast();
+  const { user, business } = useAuth();
+  const { refreshCounts } = useSync();
   const [formError, setFormError] = React.useState<string | null>(null);
+  // One key per payment attempt, reused if the user retries after a timeout,
+  // so a payment can never be recorded twice (PRD §8.3).
+  const idempotencyKey = React.useRef<string>("");
 
   const {
     register,
@@ -68,6 +76,7 @@ export function RecordPaymentDialog({
         notes: "",
       });
       setFormError(null);
+      idempotencyKey.current = crypto.randomUUID();
     }
   }, [open, balance, defaultMethod, reset]);
 
@@ -81,15 +90,28 @@ export function RecordPaymentDialog({
       return;
     }
     try {
-      await paymentService.record(saleId, {
-        idempotency_key: crypto.randomUUID(),
-        amount: toDecimal(values.amount).toFixed(2),
-        payment_method: values.payment_method,
-        payment_reference: values.payment_reference || null,
-        payment_date: values.payment_date || null,
-        notes: values.notes || null,
-      });
-      toast({ title: "Payment recorded", tone: "success" });
+      const result = await savePayment(
+        saleId,
+        {
+          idempotency_key: idempotencyKey.current || crypto.randomUUID(),
+          amount: toDecimal(values.amount).toFixed(2),
+          payment_method: values.payment_method,
+          payment_reference: values.payment_reference || null,
+          payment_date: values.payment_date || null,
+          notes: values.notes || null,
+        },
+        { scope: makeScope(user?.id, business?.id) },
+      );
+      if (result.mode === "server") {
+        toast({ title: "Payment recorded", tone: "success" });
+      } else {
+        void refreshCounts();
+        toast({
+          title: "Payment saved on this device",
+          description: "It will be backed up when you reconnect. The balance updates then.",
+          tone: "info",
+        });
+      }
       reset();
       onRecorded();
       onClose();

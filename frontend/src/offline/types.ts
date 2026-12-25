@@ -13,6 +13,14 @@ export function makeScope(userId: string | null | undefined, businessId: string 
   return `${userId ?? "anon"}:${businessId ?? "none"}`;
 }
 
+/**
+ * Temporary reference shown for a sale not yet confirmed by the server
+ * (PRD §5.6). The server assigns the real transaction number on sync.
+ */
+export function deviceReference(localId: string): string {
+  return `Device-${localId.replace(/-/g, "").slice(0, 4).toUpperCase()}`;
+}
+
 export type QueueOpStatus = "pending" | "syncing" | "failed" | "conflict";
 
 export interface QueueOperation {

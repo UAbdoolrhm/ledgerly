@@ -1,0 +1,45 @@
+{
+  "_comment": "Contract between frontend and backend for creating a sale. frontend/src/services/__tests__/contract.test.ts checks toSaleCreatePayload(form_input) == api_payload; backend/tests/test_contract.py sends api_payload to POST /sales and /sync/push and checks expected_totals. Change both sides together.",
+  "form_input": {
+    "idempotency_key": "contract-sale-0001",
+    "sale_date": "2026-12-16",
+    "customer_id": null,
+    "items": [
+      { "product_id": null, "product_name": "Ankara fabric", "quantity": "5", "unit": "yard", "unit_price": "2500.00", "discount_amount": "500.00" },
+      { "product_id": null, "product_name": "Lace", "quantity": "3", "unit": "yard", "unit_price": "4000.00", "discount_amount": "0" }
+    ],
+    "order_discount": "1000.00",
+    "amount_paid": "10000.00",
+    "payment_method": "transfer",
+    "payment_reference": "REF123",
+    "delivery_required": true,
+    "delivery_address": "12 Broad Street, Lagos",
+    "delivery_expected_date": "2026-12-20",
+    "notes": "Contract fixture"
+  },
+  "api_payload": {
+    "idempotency_key": "contract-sale-0001",
+    "sale_date": "2026-12-16",
+    "customer_id": null,
+    "items": [
+      { "product_id": null, "product_name": "Ankara fabric", "quantity": "5", "unit": "yard", "unit_price": "2500.00", "discount_amount": "500.00" },
+      { "product_id": null, "product_name": "Lace", "quantity": "3", "unit": "yard", "unit_price": "4000.00", "discount_amount": "0" }
+    ],
+    "discount_amount": "1000.00",
+    "amount_paid": "10000.00",
+    "payment_method": "transfer",
+    "payment_reference": "REF123",
+    "delivery_required": true,
+    "delivery_address": "12 Broad Street, Lagos",
+    "expected_delivery_at": "2026-12-20",
+    "notes": "Contract fixture"
+  },
+  "expected_totals": {
+    "subtotal": "24000.00",
+    "discount_amount": "1000.00",
+    "total_amount": "23000.00",
+    "amount_paid": "10000.00",
+    "balance": "13000.00",
+    "payment_status": "partially_paid"
+  }
+}

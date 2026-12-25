@@ -7,15 +7,20 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.utils.money import money
+from app.utils.phone import OptionalPhone
 
 PAYMENT_STATUSES = {"unpaid", "partially_paid", "paid"}
 SALE_STATUSES = {"draft", "completed", "voided"}
 
 
 class SaleItemIn(BaseModel):
+    # Unknown fields are rejected so a client/server naming mismatch fails loudly
+    # instead of silently dropping data (e.g. an order discount).
+    model_config = ConfigDict(extra="forbid")
+
     product_id: UUID | None = None
     product_name: str | None = Field(default=None, max_length=180)
     quantity: Decimal = Field(gt=0, le=Decimal("999999999"))
@@ -50,6 +55,10 @@ class SaleItemIn(BaseModel):
 
 
 class SaleCreateIn(BaseModel):
+    # Unknown fields are rejected so a client/server naming mismatch fails loudly
+    # instead of silently dropping data (e.g. an order discount).
+    model_config = ConfigDict(extra="forbid")
+
     customer_id: UUID | None = None
     sale_date: date | None = None
     items: list[SaleItemIn] = Field(min_length=1, max_length=200)
@@ -67,7 +76,7 @@ class SaleCreateIn(BaseModel):
     delivery_required: bool = False
     delivery_address: str | None = Field(default=None, max_length=2000)
     delivery_recipient_name: str | None = Field(default=None, max_length=180)
-    delivery_recipient_phone: str | None = Field(default=None, max_length=32)
+    delivery_recipient_phone: OptionalPhone = None  # normalized to E.164 (PRD §5.7)
     expected_delivery_at: datetime | None = None
 
     # Idempotency (body alternative to the Idempotency-Key header)

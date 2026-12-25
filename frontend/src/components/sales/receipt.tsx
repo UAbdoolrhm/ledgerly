@@ -7,6 +7,7 @@ import { formatDateTime, formatDate } from "@/lib/dates";
 import { formatMoney, derivePaymentState } from "@/lib/money";
 import { paymentMethodLabel, deliveryStatusLabel, unitLabel, isStandardUnit } from "@/lib/units";
 import { Logo } from "@/components/logo";
+import { formatPhone } from "@/lib/phone";
 
 /**
  * Printable receipt (PRD §10.1) — also rendered on the transaction detail
@@ -45,7 +46,7 @@ export function Receipt({
               <p className="text-[12px] text-[var(--text-secondary)]">{business.address}</p>
             )}
             {business?.phone_number && (
-              <p className="text-[12px] text-[var(--text-secondary)]">{business.phone_number}</p>
+              <p className="text-[12px] text-[var(--text-secondary)]">{formatPhone(business.phone_number)}</p>
             )}
           </div>
         </div>

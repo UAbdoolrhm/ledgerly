@@ -126,7 +126,7 @@ class Payment(Base):
     payment_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     status: Mapped[str] = mapped_column(
         String(20), nullable=False, default="recorded", server_default="recorded"
-    )  # recorded/voided/refunded
+    )  # recorded/voided (PRD §5.9; refunds are out of the MVP)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     recorded_by: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True

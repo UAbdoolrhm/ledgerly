@@ -1,8 +1,9 @@
 import { syncService } from "@/services/sync";
+import { ApiError } from "@/services/client";
 import { getLocalSales, getQueue, type LocalSaleStore, type OfflineQueue } from "./queue";
-import type { OfflineStorage, Scope } from "./types";
+import type { OfflineStorage, QueueOperation, Scope } from "./types";
 import { idbStorage } from "./idb";
-import type { SyncOperationPayload, SyncPushResponse } from "@/types/api";
+import type { SyncOperationPayload, SyncOperationType, SyncPushResponse } from "@/types/api";
 
 export interface SyncEngineOptions {
   storage?: OfflineStorage;
@@ -20,6 +21,11 @@ export interface SyncState {
   lastError: string | null;
   /** Set when the most recent run had at least one actionable failure. */
   actionRequired: boolean;
+  /**
+   * The server answered 401: the session expired. Queued records are kept
+   * and the queue pauses until the user signs in again (PRD §8.4).
+   */
+  sessionExpired: boolean;
 }
 
 type Listener = (state: SyncState) => void;
@@ -34,6 +40,46 @@ const FRIENDLY: Record<string, string> = {
 function friendlyMessage(code: string | null | undefined, fallback: string): string {
   if (!code) return fallback;
   return FRIENDLY[code] ?? fallback;
+}
+
+const SESSION_EXPIRED_MESSAGE =
+  "Your sign-in has expired. Sign in again to back up the records saved on this device — they are safe.";
+
+/**
+ * Server error codes worth retrying automatically. Anything else is a
+ * business-rule rejection (e.g. payment_exceeds_balance) that will fail the
+ * same way every time, so it becomes "action required" for the user instead.
+ */
+const RETRYABLE_CODES = new Set(["internal_error", "rate_limited", "transaction_number_conflict"]);
+
+/** Queue entries written by earlier app versions used different operation names. */
+const LEGACY_OPERATIONS: Record<string, SyncOperationType> = {
+  create_sale: "sale.create",
+  record_payment: "payment.create",
+  create_customer: "customer.create",
+};
+
+/** Bring a queued entry up to the current sync contract before sending it. */
+export function toPushPayload(op: QueueOperation): SyncOperationPayload {
+  const legacy = LEGACY_OPERATIONS[op.operation_type as string];
+  let payload = op.payload;
+  if (legacy === "sale.create") {
+    // Old entries stored the form's field names; translate to SaleCreateIn.
+    const { order_discount, delivery_expected_date, ...rest } = payload as Record<string, unknown>;
+    payload = {
+      ...rest,
+      discount_amount: (rest.discount_amount as string | undefined) ?? order_discount ?? "0",
+      expected_delivery_at: (rest.expected_delivery_at as string | undefined) ?? delivery_expected_date ?? null,
+    };
+  }
+  return {
+    idempotency_key: op.idempotency_key,
+    operation_type: legacy ?? op.operation_type,
+    entity_type: op.entity_type,
+    entity_id: op.entity_id,
+    payload,
+    created_at: op.created_at,
+  };
 }
 
 /**
@@ -61,6 +107,7 @@ export class SyncEngine {
     lastSyncedAt: null,
     lastError: null,
     actionRequired: false,
+    sessionExpired: false,
   };
 
   constructor(options: SyncEngineOptions = {}) {
@@ -116,14 +163,7 @@ export class SyncEngine {
         return true;
       }
 
-      const payloads: SyncOperationPayload[] = eligible.map((op) => ({
-        idempotency_key: op.idempotency_key,
-        operation_type: op.operation_type,
-        entity_type: op.entity_type,
-        entity_id: op.entity_id,
-        payload: op.payload,
-        created_at: op.created_at,
-      }));
+      const payloads: SyncOperationPayload[] = eligible.map(toPushPayload);
 
       for (const op of eligible) await this.queue.markSyncing(op.idempotency_key);
 
@@ -131,14 +171,20 @@ export class SyncEngine {
       try {
         response = await this.push(payloads);
       } catch (error) {
-        // Network/server failure — keep everything, revert to pending, retry later.
-        const message =
-          error instanceof Error ? error.message : "Sync failed. Please try again.";
+        // Network/server/auth failure — keep everything, revert to pending, retry later.
+        // Nothing here counts as a failed attempt: the server never judged the records.
+        const expired = error instanceof ApiError && error.status === 401;
+        const message = expired
+          ? SESSION_EXPIRED_MESSAGE
+          : error instanceof Error
+            ? error.message
+            : "Sync failed. Please try again.";
         for (const op of eligible) await this.queue.markPending(op.idempotency_key, message);
         await this.refresh(scope);
-        this.emit({ syncing: false, lastError: message });
+        this.emit({ syncing: false, lastError: message, sessionExpired: expired });
         return false;
       }
+      this.emit({ sessionExpired: false });
 
       const byKey = new Map(
         (response.results ?? []).map((r) => [r.idempotency_key, r] as const),
@@ -151,31 +197,26 @@ export class SyncEngine {
           await this.queue.markPending(op.idempotency_key, "No confirmation received yet.");
           continue;
         }
-        switch (result.status) {
-          case "synced":
-          case "duplicate": {
-            await this.queue.markSynced(op.idempotency_key);
-            if (op.entity_type === "sale") {
-              await this.localSales.markSynced(op.entity_id, result.server_id ?? "");
-            }
-            break;
+        if (result.status === "applied" || result.status === "duplicate") {
+          // Confirmed by the server — only now may the entry leave the queue.
+          await this.queue.markSynced(op.idempotency_key);
+          if (op.entity_type === "sale") {
+            await this.localSales.markSynced(op.entity_id, result.entity_id ?? "");
           }
-          case "conflict": {
-            const msg =
-              result.message ?? friendlyMessage("conflict", "This record needs your attention.");
-            await this.queue.markConflict(op.idempotency_key, msg);
-            if (op.entity_type === "sale") await this.localSales.markConflict(op.entity_id, msg);
-            break;
-          }
-          case "error":
-          default: {
-            const msg =
-              result.message ??
-              friendlyMessage(result.code, "The server could not save this record.");
-            await this.queue.markFailed(op.idempotency_key, msg);
-            if (op.entity_type === "sale") await this.localSales.markFailed(op.entity_id, msg);
-            break;
-          }
+          continue;
+        }
+
+        const code = result.error?.code ?? null;
+        const msg =
+          result.error?.message ??
+          friendlyMessage(code, "The server could not save this record.");
+        if (code && !RETRYABLE_CODES.has(code)) {
+          // Business-rule rejection: retrying cannot help. Keep it, ask the user.
+          await this.queue.markConflict(op.idempotency_key, msg);
+          if (op.entity_type === "sale") await this.localSales.markConflict(op.entity_id, msg);
+        } else {
+          await this.queue.markFailed(op.idempotency_key, msg);
+          if (op.entity_type === "sale") await this.localSales.markFailed(op.entity_id, msg);
         }
       }
 
@@ -195,6 +236,9 @@ export class SyncEngine {
       return drained;
     } finally {
       this.running = false;
+      // Every exit path (including "nothing to send") must clear the flag,
+      // or the Retry / Try now buttons stay disabled for the whole session.
+      if (this.state.syncing) this.emit({ syncing: false });
     }
   }
 }

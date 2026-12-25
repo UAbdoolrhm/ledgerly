@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/empty-state";
+import { formatPhone } from "@/lib/phone";
 
 const PAGE_SIZE = 25;
 
@@ -125,7 +126,7 @@ export default function CustomersPage() {
                           {customer.full_name}
                         </span>
                         <span className="block truncate text-[13px] text-[var(--text-secondary)]">
-                          {customer.phone_number ?? "No phone number"}
+                          {customer.phone_number ? formatPhone(customer.phone_number) : "No phone number"}
                         </span>
                       </span>
                     </div>

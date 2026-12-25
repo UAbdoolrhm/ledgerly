@@ -20,7 +20,7 @@ import { productService } from "@/services/products";
 import { customerService } from "@/services/customers";
 import { saveSale } from "@/offline/save-sale";
 import { cacheProducts } from "@/offline/cache";
-import { makeScope } from "@/offline/types";
+import { deviceReference, makeScope } from "@/offline/types";
 import { businessToday, formatDate } from "@/lib/dates";
 import { computeSaleTotals, formatMoney } from "@/lib/money";
 import { paymentMethodLabel, unitLabel, isStandardUnit } from "@/lib/units";
@@ -202,13 +202,14 @@ export function NewSaleForm() {
       } else {
         setSuccess({
           mode: "local",
-          reference: null,
+          reference: result.local ? deviceReference(result.local.local_id) : null,
           saleId: null,
           total: totals.total,
           balance: totals.balance,
         });
         void refreshCounts();
       }
+      setStep("success");
 
       void queryClient.invalidateQueries({ queryKey: ["sales"] });
       void queryClient.invalidateQueries({ queryKey: ["overview"] });
@@ -706,15 +707,23 @@ function SaleSuccess({
         </>
       ) : (
         <>
+          {success.reference && (
+            <>
+              <p className="mt-1.5 text-sm text-[var(--text-secondary)]">Device reference</p>
+              <p className="mt-1 inline-flex items-center gap-2 rounded-[var(--radius-control)] bg-[var(--muted)] px-3 py-1.5 font-mono text-sm font-semibold text-[var(--text)]">
+                {success.reference}
+              </p>
+            </>
+          )}
           <div className="mt-3 flex justify-center">
             <Badge tone="warning" dot>
-              Pending sync
+              Saved on this device
             </Badge>
           </div>
           <p className="mt-3 text-sm leading-relaxed text-[var(--text-secondary)]">
             You&apos;re offline — the sale is safely stored on this device and will be
             <span className="font-semibold text-[var(--text)]"> backed up to the server </span>
-            automatically once you reconnect. We&apos;ll never lose it.
+            automatically once you reconnect. It gets its transaction number then.
           </p>
           <div className="mt-4 flex justify-center gap-2">
             <Button variant="outline" size="sm" onClick={onSyncNow} loading={syncing} icon={<RefreshCw className="h-4 w-4" aria-hidden />}>

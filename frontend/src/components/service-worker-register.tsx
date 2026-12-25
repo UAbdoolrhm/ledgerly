@@ -1,6 +1,10 @@
 "use client";
 
 import * as React from "react";
+import { captureInstallPrompt } from "@/lib/platform";
+
+// Capture Chromium's one-time install prompt as early as possible (PRD §8.6).
+if (typeof window !== "undefined") captureInstallPrompt();
 
 /**
  * Registers the service worker and surfaces the "new version available"
@@ -12,6 +16,16 @@ export function ServiceWorkerRegister() {
 
   React.useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
+    // In `next dev` chunk URLs are not content-hashed, so the cache-first
+    // worker would keep serving old code after every edit. Skip it in dev
+    // (and remove any left over) unless explicitly enabled for offline testing.
+    if (process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_SW_IN_DEV !== "1") {
+      void navigator.serviceWorker
+        .getRegistrations()
+        .then((regs) => Promise.all(regs.map((r) => r.unregister())))
+        .catch(() => undefined);
+      return;
+    }
     // Next.js serves a generated sw in production; our custom SW lives at /sw.js.
     const register = async () => {
       try {

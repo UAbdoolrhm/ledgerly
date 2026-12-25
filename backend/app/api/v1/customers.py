@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Any
 from uuid import UUID
 
@@ -15,12 +16,16 @@ from app.repositories import customers as cust_repo
 from app.schemas.customer import (
     CustomerActionIn,
     CustomerCreateIn,
+    CustomerListItemOut,
     CustomerOut,
     CustomerSaleOut,
+    CustomerStatementOut,
     CustomerSummaryOut,
     CustomerUpdateIn,
+    ReminderOut,
 )
 from app.services import customer as customer_service
+from app.services import statement as statement_service
 from app.utils.pagination import clamp_limit, paginate
 
 router = APIRouter(prefix="/customers", tags=["customers"])
@@ -41,8 +46,15 @@ def list_customers(
         db, ctx.business_id, q=q, include_archived=include_archived
     ).order_by(cust_repo.Customer.full_name.asc())
     rows, total = paginate(db, stmt, clamp_limit(limit), offset)
+    totals = cust_repo.list_totals(db, ctx.business_id, [c.id for c in rows])
+    items = [
+        CustomerListItemOut.model_validate(
+            {**CustomerOut.model_validate(c).model_dump(), **totals.get(c.id, {})}
+        )
+        for c in rows
+    ]
     return {
-        "items": [CustomerOut.model_validate(c) for c in rows],
+        "items": items,
         "limit": clamp_limit(limit),
         "offset": offset,
         "total": total,
@@ -148,3 +160,27 @@ def customer_summary(
     ctx: BusinessContext = Depends(get_business_context),
 ) -> Any:
     return customer_service.customer_summary(db, ctx, customer_id)
+
+
+@router.get("/{customer_id}/statement", response_model=CustomerStatementOut)
+def customer_statement(
+    customer_id: UUID,
+    date_from: date | None = Query(default=None, alias="from"),
+    date_to: date | None = Query(default=None, alias="to"),
+    db: Session = Depends(get_db),
+    ctx: BusinessContext = Depends(get_business_context),
+) -> Any:
+    """PRD §10.3: charges and payments in a date range with opening/closing balance."""
+    return statement_service.customer_statement(db, ctx, customer_id, date_from, date_to)
+
+
+@router.post("/{customer_id}/reminders", response_model=ReminderOut, status_code=201)
+def prepare_reminder(
+    customer_id: UUID,
+    request: Request,
+    db: Session = Depends(get_db),
+    ctx: BusinessContext = Depends(RequireStaff),
+) -> Any:
+    """Prepare a balance reminder (Journey G). Recorded in the audit log; never sent
+    by the server — the client opens WhatsApp or the share sheet for the user."""
+    return statement_service.prepare_reminder(db, ctx, customer_id, ip=client_ip(request))

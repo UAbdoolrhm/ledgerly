@@ -12,18 +12,22 @@ import {
   Phone,
   MessageCircle,
   ReceiptText,
+  BellRing,
+  FileText,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { customerService } from "@/services/customers";
 import { salesService } from "@/services/sales";
 import { errorMessage } from "@/services/client";
 import { formatMoney } from "@/lib/money";
-import { formatDate } from "@/lib/dates";
+import { formatDate, formatDateTime } from "@/lib/dates";
 import { paymentStatusLabel } from "@/lib/units";
 import { telLink, whatsappLink } from "@/lib/filters";
 import { PageHeader } from "@/components/shell/app-shell";
 import { Money } from "@/components/money";
 import { CustomerFormDialog } from "@/components/customers/customer-form-dialog";
+import { ReminderDialog } from "@/components/customers/reminder-dialog";
+import { formatPhone } from "@/lib/phone";
 import { Badge, paymentTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -47,6 +51,7 @@ export default function CustomerProfilePage() {
   const [editOpen, setEditOpen] = React.useState(false);
   const [archiveOpen, setArchiveOpen] = React.useState(false);
   const [archiving, setArchiving] = React.useState(false);
+  const [reminderOpen, setReminderOpen] = React.useState(false);
 
   const customerQuery = useQuery({
     queryKey: ["customer", id],
@@ -132,9 +137,11 @@ export default function CustomerProfilePage() {
       <PageHeader
         title={customer.full_name}
         description={[
-          phone ?? "No phone number",
+          phone ? formatPhone(phone) : "No phone number",
           customer.email ?? null,
-          customer.last_purchase_at ? `Last purchase ${formatDate(customer.last_purchase_at, timezone)}` : "No purchases yet",
+          (summaryQuery.data?.most_recent_purchase ?? customer.last_purchase_at)
+            ? `Last purchase ${formatDate((summaryQuery.data?.most_recent_purchase ?? customer.last_purchase_at)!, timezone)}`
+            : "No purchases yet",
         ]
           .filter(Boolean)
           .join(" · ")}
@@ -158,6 +165,17 @@ export default function CustomerProfilePage() {
                 <MessageCircle className="h-4 w-4" aria-hidden /> WhatsApp
               </a>
             )}
+            {Number(summaryQuery.data?.outstanding_balance ?? customer.outstanding_balance ?? 0) > 0 && (
+              <Button variant="outline" size="sm" onClick={() => setReminderOpen(true)} icon={<BellRing className="h-4 w-4" aria-hidden />}>
+                Send reminder
+              </Button>
+            )}
+            <Link
+              href={`/customers/${id}/statement`}
+              className="inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--border-strong)] px-3.5 text-sm font-semibold text-[var(--text)] hover:bg-[var(--muted)]"
+            >
+              <FileText className="h-4 w-4" aria-hidden /> Statement
+            </Link>
             <Button variant="outline" size="sm" onClick={() => setEditOpen(true)} icon={<Pencil className="h-4 w-4" aria-hidden />}>
               Edit
             </Button>
@@ -185,12 +203,26 @@ export default function CustomerProfilePage() {
         </div>
       )}
 
+      {summaryQuery.data?.last_reminder_at && (
+        <p className="mb-3 text-[13px] text-[var(--text-secondary)]">
+          Last reminder prepared {formatDateTime(summaryQuery.data.last_reminder_at, timezone)}
+        </p>
+      )}
+
+      <ReminderDialog
+        open={reminderOpen}
+        onClose={() => setReminderOpen(false)}
+        customerId={id}
+        phone={phone}
+        onPrepared={() => void queryClient.invalidateQueries({ queryKey: ["customer-summary", id] })}
+      />
+
       {/* Summary */}
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <SummaryCard label="Total purchases" value={summaryQuery.data?.total_purchases ?? customer.total_purchases} currency={currency} />
         <SummaryCard label="Outstanding" value={summaryQuery.data?.outstanding_balance ?? customer.outstanding_balance} currency={currency} tone="warning" />
-        <SummaryCard label="Total paid" value={summaryQuery.data?.total_paid ?? null} currency={currency} tone="success" />
-        <SummaryCard label="Purchases" raw={String(summaryQuery.data?.transaction_count ?? sales.length)} />
+        <SummaryCard label="Total paid" value={summaryQuery.data?.total_amount_paid ?? null} currency={currency} tone="success" />
+        <SummaryCard label="Purchases" raw={String(summaryQuery.data?.sale_count ?? sales.length)} />
       </div>
 
       <Tabs defaultValue="purchases">

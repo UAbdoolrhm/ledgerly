@@ -52,10 +52,36 @@ export class OfflineQueue {
     return ops.sort((a, b) => a.created_at.localeCompare(b.created_at));
   }
 
-  /** Operations eligible for a sync attempt. */
+  /**
+   * Operations eligible for a sync attempt.
+   *
+   * `syncing` is included: the engine runs one pass at a time, so an entry
+   * still marked `syncing` when a pass starts was interrupted (app closed,
+   * phone restarted mid-request). Resending is safe — the idempotency key
+   * makes the server return the original result instead of a duplicate.
+   */
   async listRetryable(scope: Scope): Promise<QueueOperation[]> {
     const ops = await this.list(scope);
-    return ops.filter((op) => op.status === "pending" || op.status === "failed");
+    return ops.filter(
+      (op) => op.status === "pending" || op.status === "failed" || op.status === "syncing",
+    );
+  }
+
+  /** User chose to try an "action required" entry again (e.g. after fixing the cause). */
+  async retry(idempotencyKey: string): Promise<void> {
+    const op = await this.storage.getOperation(idempotencyKey);
+    if (!op) return;
+    await this.storage.putOperation({
+      ...op,
+      status: "pending",
+      attempts: 0,
+      updated_at: new Date().toISOString(),
+    });
+  }
+
+  /** User explicitly discarded an entry the server will not accept. */
+  async discard(idempotencyKey: string): Promise<void> {
+    await this.storage.deleteOperation(idempotencyKey);
   }
 
   async get(idempotencyKey: string): Promise<QueueOperation | undefined> {
@@ -119,7 +145,9 @@ export class OfflineQueue {
   /** Pending + failed = "waiting to back up" badge count. */
   async pendingCount(scope: Scope): Promise<number> {
     const ops = await this.list(scope);
-    return ops.filter((op) => op.status === "pending" || op.status === "failed").length;
+    return ops.filter(
+      (op) => op.status === "pending" || op.status === "failed" || op.status === "syncing",
+    ).length;
   }
 
   async hasFailures(scope: Scope): Promise<boolean> {

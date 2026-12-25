@@ -151,11 +151,56 @@ export interface CustomerSummary extends Customer {
   last_purchase_at?: string | null;
 }
 
+/** GET /customers/{id}/summary (backend CustomerSummaryOut). */
 export interface CustomerSummaryTotals {
   total_purchases: string;
-  total_paid: string;
+  total_amount_paid: string;
   outstanding_balance: string;
-  transaction_count: number;
+  sale_count: number;
+  most_recent_purchase?: string | null;
+  /** When a balance reminder was last prepared (PRD §10.3). */
+  last_reminder_at?: string | null;
+}
+
+/** GET /customers/{id}/statement (PRD §10.3). */
+export interface StatementEntry {
+  date: string;
+  type: "sale" | "payment";
+  reference: string;
+  sale_id: string;
+  description: string;
+  charge: string;
+  credit: string;
+  balance: string;
+}
+
+export interface CustomerStatement {
+  customer: Customer;
+  business: {
+    name: string;
+    phone_number: string | null;
+    email: string | null;
+    address: string | null;
+    currency_code: string;
+  };
+  date_from: string | null;
+  date_to: string;
+  opening_balance: string;
+  total_charges: string;
+  total_credits: string;
+  closing_balance: string;
+  entries: StatementEntry[];
+  generated_at: string;
+}
+
+/** POST /customers/{id}/reminders — prepared, never sent by the server. */
+export interface PreparedReminder {
+  customer_id: string;
+  balance: string;
+  currency_code: string;
+  message: string;
+  whatsapp_url: string | null;
+  prepared_at: string;
 }
 
 export interface CustomerInput {
@@ -213,7 +258,7 @@ export interface ProductInput {
 // ---------------------------------------------------------------------------
 
 export type SaleStatus = "draft" | "completed" | "voided";
-export type PaymentStatus = "unpaid" | "partial" | "partially_paid" | "paid" | "refunded";
+export type PaymentStatus = "unpaid" | "partially_paid" | "paid";
 
 export interface SaleItem {
   id?: string;
@@ -470,7 +515,8 @@ export interface DeliveryStats {
 // Sync (§7.11)
 // ---------------------------------------------------------------------------
 
-export type SyncOperationType = "create_sale" | "record_payment" | "create_customer" | "update_delivery";
+/** Operation names accepted by POST /sync/push (backend SUPPORTED_OPERATIONS). */
+export type SyncOperationType = "sale.create" | "payment.create" | "customer.create" | "product.create";
 
 export interface SyncOperationPayload {
   idempotency_key: string;
@@ -485,20 +531,24 @@ export interface SyncPushRequest {
   operations: SyncOperationPayload[];
 }
 
-export type SyncResultStatus = "synced" | "duplicate" | "conflict" | "error";
+/** Per-operation result status returned by POST /sync/push. */
+export type SyncResultStatus = "applied" | "duplicate" | "error";
 
 export interface SyncOperationResult {
   idempotency_key: string;
   status: SyncResultStatus;
-  server_id?: string | null;
-  entity?: string | null;
-  code?: string | null;
-  message?: string | null;
-  data?: unknown;
+  operation_type: string;
+  entity_type?: string | null;
+  /** Server id of the created record (sale, payment, …). */
+  entity_id?: string | null;
+  error?: { code: string; message: string } | null;
 }
 
 export interface SyncPushResponse {
   results: SyncOperationResult[];
+  applied?: number;
+  duplicates?: number;
+  errors?: number;
 }
 
 export interface SyncPullResponse {

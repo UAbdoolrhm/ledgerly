@@ -20,6 +20,40 @@ export interface SalesQuery {
   offset?: number;
 }
 
+/**
+ * Translate the form's sale input into the backend's `SaleCreateIn` shape.
+ *
+ * The form keeps UI-friendly names (`order_discount`, `delivery_expected_date`);
+ * the API uses `discount_amount` and `expected_delivery_at`. Both the online
+ * POST /sales and the offline sync queue MUST send this exact shape — the
+ * backend rejects unknown fields so a mismatch can never silently drop a
+ * discount again.
+ */
+export function toSaleCreatePayload(input: CreateSaleInput): Record<string, unknown> {
+  const payload: Record<string, unknown> = {
+    idempotency_key: input.idempotency_key,
+    sale_date: input.sale_date,
+    customer_id: input.customer_id ?? null,
+    items: input.items.map((item) => ({
+      product_id: item.product_id ?? null,
+      product_name: item.product_name,
+      quantity: item.quantity,
+      unit: item.unit,
+      unit_price: item.unit_price,
+      discount_amount: item.discount_amount || "0",
+    })),
+    discount_amount: input.order_discount || "0",
+    amount_paid: input.amount_paid || "0",
+    payment_method: input.payment_method ?? null,
+    payment_reference: input.payment_reference ?? null,
+    delivery_required: Boolean(input.delivery_required),
+    delivery_address: input.delivery_address ?? null,
+    expected_delivery_at: input.delivery_expected_date || null,
+    notes: input.notes ?? null,
+  };
+  return payload;
+}
+
 /** Sales endpoints (PRD §7.7). */
 export const salesService = {
   async list(query: SalesQuery = {}): Promise<Paginated<Sale>> {
@@ -56,7 +90,7 @@ export const salesService = {
   async create(input: CreateSaleInput): Promise<Sale> {
     return apiFetch<Sale>("/sales", {
       method: "POST",
-      body: input,
+      body: toSaleCreatePayload(input),
       headers: { "Idempotency-Key": input.idempotency_key },
     });
   },

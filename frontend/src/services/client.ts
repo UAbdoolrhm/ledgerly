@@ -37,6 +37,11 @@ export class ApiError extends Error {
     this.details = details;
   }
 
+  /** The request never reached the API (offline, or a proxy/host error). Safe to queue. */
+  get isUnreachable(): boolean {
+    return this.code === "network_error" || this.code === "server_unreachable";
+  }
+
   /** True when the error should surface as a form/field error rather than a toast. */
   get isValidationError(): boolean {
     return this.status === 422 || this.code === "validation_error";
@@ -173,6 +178,17 @@ export async function apiFetch<T = unknown>(
       } else if (envelope.message) {
         message = envelope.message;
       }
+    }
+
+    // The API itself always answers errors with the JSON envelope. A 5xx
+    // without it (or 502/503/504) came from a proxy or host in front of the
+    // API: the server was not reached, which is the same as being offline
+    // for saving purposes (PRD §8.3).
+    const hasEnvelope =
+      Boolean(payload) && typeof payload === "object" && Boolean((payload as Partial<ApiErrorBody>).error?.code);
+    if ([502, 503, 504].includes(res.status) || (res.status >= 500 && !hasEnvelope)) {
+      code = "server_unreachable";
+      message = "Could not reach the server. Your record is safe on this device and will be backed up later.";
     }
 
     if (res.status === 401 && !quiet) {

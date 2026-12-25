@@ -13,7 +13,7 @@ from app.api.v1.helpers import client_ip
 from app.core.database import get_db
 from app.core.dependencies import BusinessContext, get_business_context, require_roles
 from app.repositories import sales as sales_repo
-from app.schemas.payment import PaymentCreateIn, VoidPaymentIn
+from app.schemas.payment import PAYMENT_RECORD_STATUSES, PaymentCreateIn, VoidPaymentIn
 from app.schemas.sale import PaymentOut
 from app.services import payment as payment_service
 from app.services.sale import payment_totals
@@ -44,10 +44,10 @@ def list_payments(
     if sale_id:
         stmt = stmt.where(sales_repo.Payment.sale_id == sale_id)
     if status:
-        if status not in {"recorded", "voided", "refunded"}:
+        if status not in PAYMENT_RECORD_STATUSES:
             from app.core.errors import ValidationError
 
-            raise ValidationError("status must be recorded, voided or refunded.")
+            raise ValidationError("status must be recorded or voided.")
         stmt = stmt.where(sales_repo.Payment.status == status)
     if date_from:
         try:

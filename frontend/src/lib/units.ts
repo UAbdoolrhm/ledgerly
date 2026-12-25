@@ -87,16 +87,21 @@ export function deliveryStatusLabel(status: string | null | undefined): string {
   return labels[status] ?? status;
 }
 
-/** Payment statuses (PRD §4.6 Screen 9). */
-export type PaymentStatus = "unpaid" | "partial" | "paid" | "refunded" | "voided";
+/**
+ * Standard status vocabulary (PRD §5.9) — must match the backend
+ * (schemas/sale.py PAYMENT_STATUSES, SALE_STATUSES; schemas/delivery.py).
+ * There is no "refunded" status: refunds are out of the MVP (PRD §5.2).
+ */
+export const PAYMENT_STATUSES = ["unpaid", "partially_paid", "paid"] as const;
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+export const SALE_STATUSES = ["draft", "completed", "voided"] as const;
+export const PAYMENT_RECORD_STATUSES = ["recorded", "voided"] as const;
 
 export function paymentStatusLabel(status: string | null | undefined): string {
   const labels: Record<string, string> = {
     unpaid: "Unpaid",
-    partial: "Partially paid",
     partially_paid: "Partially paid",
     paid: "Paid",
-    refunded: "Refunded",
     voided: "Voided",
   };
   if (!status) return "—";

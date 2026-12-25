@@ -1,4 +1,4 @@
-import { salesService } from "@/services/sales";
+import { salesService, toSaleCreatePayload } from "@/services/sales";
 import { ApiError } from "@/services/client";
 import { computeSaleTotals } from "@/lib/money";
 import { getLocalSales, getQueue } from "./queue";
@@ -40,7 +40,7 @@ export async function saveSale(input: CreateSaleInput, options: SaveSaleOptions)
       const sale = await salesService.create(input);
       return { mode: "server", sale };
     } catch (error) {
-      if (error instanceof ApiError && error.code === "network_error") {
+      if (error instanceof ApiError && error.isUnreachable) {
         // Fall through to the local path below.
       } else {
         throw error; // Validation / auth / server errors surface to the form.
@@ -83,11 +83,12 @@ export async function saveSale(input: CreateSaleInput, options: SaveSaleOptions)
   await localSales.save(local);
   await queue.enqueue({
     scope: options.scope,
-    operation_type: "create_sale",
+    operation_type: "sale.create",
     entity_type: "sale",
     entity_id: local.local_id,
     idempotency_key: input.idempotency_key,
-    payload: { ...input },
+    // Exactly what POST /sales receives — the backend validates the same schema.
+    payload: toSaleCreatePayload(input),
   });
 
   return { mode: "local", local };

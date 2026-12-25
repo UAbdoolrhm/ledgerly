@@ -8,6 +8,7 @@ from sqlalchemy import Select, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models import Customer, Payment, Sale
+from app.utils.phone import phone_search_digits
 
 
 def base_stmt(business_id: uuid.UUID) -> Select:
@@ -26,13 +27,16 @@ def search(
         stmt = stmt.where(Customer.archived_at.is_(None))
     if q:
         needle = f"%{q.strip().lower()}%"
-        stmt = stmt.where(
-            or_(
-                func.lower(Customer.full_name).like(needle),
-                func.lower(Customer.phone_number).like(needle),
-                func.lower(func.coalesce(Customer.email, "")).like(needle),
-            )
-        )
+        conditions = [
+            func.lower(Customer.full_name).like(needle),
+            func.lower(Customer.phone_number).like(needle),
+            func.lower(func.coalesce(Customer.email, "")).like(needle),
+        ]
+        # Phones are stored as E.164 (+234803…); let "0803…" find them too.
+        digits = phone_search_digits(q)
+        if digits:
+            conditions.append(Customer.phone_number.like(f"%{digits}%"))
+        stmt = stmt.where(or_(*conditions))
     return stmt
 
 
@@ -74,3 +78,54 @@ def sale_summary(db: Session, business_id: uuid.UUID, customer_id: uuid.UUID) ->
         "sale_count": len(sales_rows),
         "most_recent_purchase": most_recent,
     }
+
+
+def list_totals(
+    db: Session, business_id: uuid.UUID, customer_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, dict]:
+    """Per-customer totals for one page of the customer list (PRD Screen 7):
+    completed-sale value, outstanding balance and most recent purchase date.
+    Two grouped queries per page — never one query per customer."""
+    if not customer_ids:
+        return {}
+    from decimal import Decimal
+
+    from app.utils.money import money
+
+    sales = db.execute(
+        select(
+            Sale.customer_id,
+            func.coalesce(func.sum(Sale.total_amount), 0),
+            func.max(Sale.sale_date),
+        )
+        .where(
+            Sale.business_id == business_id,
+            Sale.customer_id.in_(customer_ids),
+            Sale.status == "completed",
+        )
+        .group_by(Sale.customer_id)
+    ).all()
+    paid = dict(
+        db.execute(
+            select(Sale.customer_id, func.coalesce(func.sum(Payment.amount), 0))
+            .join(Sale, Payment.sale_id == Sale.id)
+            .where(
+                Payment.business_id == business_id,
+                Payment.status == "recorded",
+                Sale.customer_id.in_(customer_ids),
+                Sale.status == "completed",
+            )
+            .group_by(Sale.customer_id)
+        ).all()
+    )
+    out: dict[uuid.UUID, dict] = {}
+    for customer_id, total, last_date in sales:
+        total_d = money(total)
+        balance = total_d - money(paid.get(customer_id, 0))
+        out[customer_id] = {
+            "total_purchases": total_d,
+            "outstanding_balance": max(balance, Decimal("0.00")),
+            "last_purchase_at": last_date,
+        }
+    return out
+

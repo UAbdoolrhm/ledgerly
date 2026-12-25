@@ -7,6 +7,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.utils.phone import OptionalPhone
+
 DELIVERY_STATUSES = {
     "not_required",
     "pending",
@@ -31,7 +33,7 @@ DELIVERY_TRANSITIONS: dict[str, set[str]] = {
 
 class DeliveryUpdateIn(BaseModel):
     recipient_name: str | None = Field(default=None, max_length=180)
-    recipient_phone: str | None = Field(default=None, max_length=32)
+    recipient_phone: OptionalPhone = None  # normalized to E.164 (PRD §5.7)
     address_snapshot: str | None = Field(default=None, max_length=2000)
     expected_delivery_at: datetime | None = None
     notes: str | None = Field(default=None, max_length=5000)

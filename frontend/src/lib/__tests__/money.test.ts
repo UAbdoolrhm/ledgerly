@@ -73,7 +73,7 @@ describe("derivePaymentState", () => {
 
   it("reports partial when paid < total", () => {
     const s = derivePaymentState({ total_amount: "2000.00", amount_paid: "500" });
-    expect(s.status).toBe("partial");
+    expect(s.status).toBe("partially_paid");
     expect(s.balance).toBe("1500.00");
   });
 
@@ -101,7 +101,7 @@ describe("derivePaymentState", () => {
     });
     expect(s.amountPaid).toBe("1000.00");
     expect(s.balance).toBe("1000.00");
-    expect(s.status).toBe("partial");
+    expect(s.status).toBe("partially_paid");
   });
 });
 

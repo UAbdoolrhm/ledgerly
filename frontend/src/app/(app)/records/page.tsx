@@ -21,7 +21,7 @@ import { deliveryStatusLabel, paymentStatusLabel } from "@/lib/units";
 import { downloadFile, toCsv } from "@/lib/filters";
 import { makeScope } from "@/offline/types";
 import { getLocalSales } from "@/offline/queue";
-import type { LocalSale } from "@/offline/types";
+import { deviceReference, type LocalSale } from "@/offline/types";
 import type { Sale } from "@/types/api";
 import { PageHeader } from "@/components/shell/app-shell";
 import { Money } from "@/components/money";
@@ -34,6 +34,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/empty-state";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
+import { formatPhone } from "@/lib/phone";
 
 const PAGE_SIZE = 20;
 
@@ -190,7 +191,7 @@ export default function RecordsPage() {
         >
           <option value="all">All</option>
           <option value="unpaid">Unpaid</option>
-          <option value="partial">Partially paid</option>
+          <option value="partially_paid">Partially paid</option>
           <option value="paid">Paid</option>
         </Select>
       </div>
@@ -301,7 +302,7 @@ export default function RecordsPage() {
             <Select id="filter-payment-desktop" className="mt-1.5" value={paymentStatus} onChange={(e) => setPaymentStatus(e.target.value)}>
               <option value="all">All</option>
               <option value="unpaid">Unpaid</option>
-              <option value="partial">Partially paid</option>
+              <option value="partially_paid">Partially paid</option>
               <option value="paid">Paid</option>
             </Select>
           </div>
@@ -516,7 +517,7 @@ function RecordRow({
           {sale.customer?.full_name ?? sale.customer_name ?? "Walk-in"}
         </span>
         {sale.customer_phone && (
-          <span className="block text-[13px] text-[var(--text-secondary)]">{sale.customer_phone}</span>
+          <span className="block text-[13px] text-[var(--text-secondary)]">{formatPhone(sale.customer_phone)}</span>
         )}
       </TableCell>
       <TableCell className="text-right">
@@ -550,7 +551,7 @@ function RecordRow({
 function toSaleRow(local: LocalSale): Sale {
   return {
     id: local.local_id,
-    transaction_number: "Pending sync",
+    transaction_number: deviceReference(local.local_id),
     sale_date: local.sale_date,
     customer_id: null,
     customer_name: local.customer_name,

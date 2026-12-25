@@ -8,13 +8,15 @@ from uuid import UUID
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
+from app.utils.phone import OptionalPhone
+
 VALID_ROLES = {"owner", "admin", "staff", "viewer"}
 
 
 class BusinessCreateIn(BaseModel):
     name: str = Field(min_length=2, max_length=180)
     business_type: str = Field(min_length=2, max_length=100)
-    phone_number: str | None = Field(default=None, max_length=32)
+    phone_number: OptionalPhone = None  # normalized to E.164 (PRD §5.7)
     email: EmailStr | None = None
     address: str | None = Field(default=None, max_length=2000)
     currency_code: str = Field(default="NGN", min_length=3, max_length=3)
@@ -29,7 +31,7 @@ class BusinessCreateIn(BaseModel):
 class BusinessUpdateIn(BaseModel):
     name: str | None = Field(default=None, min_length=2, max_length=180)
     business_type: str | None = Field(default=None, min_length=2, max_length=100)
-    phone_number: str | None = Field(default=None, max_length=32)
+    phone_number: OptionalPhone = None  # normalized to E.164 (PRD §5.7)
     email: EmailStr | None = None
     address: str | None = Field(default=None, max_length=2000)
     logo_url: str | None = Field(default=None, max_length=1000)

@@ -14,7 +14,7 @@ function input(key: string, scope = scopeA): EnqueueInput {
   return {
     idempotency_key: key,
     scope,
-    operation_type: "create_sale",
+    operation_type: "sale.create",
     entity_type: "sale",
     entity_id: `sale-${key}`,
     payload: { total_amount: "2000.00" },
@@ -94,13 +94,15 @@ describe("OfflineQueue", () => {
     expect((await queue.get("op-1"))?.last_error).toContain("already exists");
   });
 
-  it("counts only pending + failed as 'waiting to back up'", async () => {
+  it("counts pending, failed and in-flight entries as 'waiting to back up'", async () => {
     const queue = makeQueue();
     await queue.enqueue(input("op-1"));
     await queue.enqueue(input("op-2"));
     await queue.enqueue(input("op-3"));
     await queue.markSyncing("op-2");
     await queue.markConflict("op-3", "conflict");
-    expect(await queue.pendingCount(scopeA)).toBe(1); // only op-1
+    // A 'syncing' entry is not backed up until the server confirms it;
+    // conflicts are counted separately as "action required".
+    expect(await queue.pendingCount(scopeA)).toBe(2); // op-1 + op-2
   });
 });

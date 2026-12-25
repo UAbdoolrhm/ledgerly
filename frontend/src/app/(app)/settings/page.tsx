@@ -50,6 +50,7 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
+import { DeviceStorageCard } from "@/components/settings/device-storage-card";
 
 // ---------------------------------------------------------------------------
 // Local form state helpers
@@ -766,6 +767,9 @@ export default function SettingsPage() {
             </form>
           </CardContent>
         </Card>
+
+        {/* ---------------- Device storage (PRD §8.2) ---------------- */}
+        <DeviceStorageCard />
 
         {/* ---------------- Data export ---------------- */}
         <Card>

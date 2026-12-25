@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { money, toDecimal } from "./money";
+import { isValidPhone } from "./phone";
 
 const optionalMoney = z
   .string()
@@ -9,19 +10,14 @@ const optionalMoney = z
     message: "Enter a valid amount",
   });
 
-/** Loose phone validation: digits, spaces, +, (), - ; 7–15 digits. */
+/** Phone validation — same rules as the server (PRD §5.7, lib/phone.ts). */
 export const phoneSchema = z
   .string()
   .trim()
   .optional()
-  .refine(
-    (v) => {
-      if (!v) return true;
-      const digits = v.replace(/\D/g, "");
-      return digits.length >= 7 && digits.length <= 15;
-    },
-    { message: "Enter a valid phone number" },
-  );
+  .refine((v) => !v || isValidPhone(v), {
+    message: "Enter a valid phone number, e.g. 0803 123 4567 or +44 20 7946 0958",
+  });
 
 export const emailSchema = z
   .string()

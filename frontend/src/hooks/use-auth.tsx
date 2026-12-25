@@ -8,6 +8,8 @@ import { SESSION_EXPIRED_EVENT } from "@/services/client";
 import { idbStorage } from "@/offline/idb";
 import { getQueue } from "@/offline/queue";
 import { makeScope } from "@/offline/types";
+import { clearIdentity, loadIdentity, saveIdentity } from "@/offline/identity";
+import { ApiError } from "@/services/client";
 import type { AuthMe, Business, LoginInput, RegisterInput, User } from "@/types/api";
 
 interface AuthContextValue {
@@ -17,6 +19,11 @@ interface AuthContextValue {
   loading: boolean;
   /** Non-fatal probe error (e.g. server unreachable). */
   error: string | null;
+  /**
+   * True when the server could not be reached at start-up and the app is
+   * running on the identity last saved on this device (offline mode).
+   */
+  offlineSession: boolean;
   signIn: (input: LoginInput) => Promise<void>;
   signUp: (input: RegisterInput) => Promise<void>;
   signOut: () => Promise<void>;
@@ -39,12 +46,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [business, setBusinessState] = React.useState<Business | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+  const [offlineSession, setOfflineSession] = React.useState(false);
 
   const refresh = React.useCallback(async () => {
     try {
       const me = await authService.me();
       setUser(extractUser(me));
       setError(null);
+      setOfflineSession(false);
       if (me) {
         try {
           const current = await businessService.current();
@@ -59,6 +68,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch (err) {
       // Network failure on boot: keep the user where they are, surface the error.
       setError(err instanceof Error ? err.message : "Could not verify your session.");
+      // Offline start (Journey F): continue as the last user who signed in on
+      // this device so sales can still be recorded. The server re-checks the
+      // session when the connection returns.
+      if (err instanceof ApiError && err.isUnreachable) {
+        const cached = await loadIdentity().catch(() => null);
+        if (cached) {
+          setUser(cached.user);
+          setBusinessState(cached.business);
+          setOfflineSession(true);
+        }
+      }
     } finally {
       setLoading(false);
     }
@@ -68,11 +88,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     void refresh();
   }, [refresh]);
 
+  // Keep the device's copy of the identity current (used only for offline starts).
+  React.useEffect(() => {
+    if (user && business && !offlineSession) void saveIdentity(user, business).catch(() => undefined);
+  }, [user, business, offlineSession]);
+
+  // Back online after an offline start: confirm the session with the server.
+  React.useEffect(() => {
+    if (!offlineSession) return;
+    const onOnline = () => void refresh();
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [offlineSession, refresh]);
+
   // Session expired (401 from any request) — sign out locally and bounce to login.
   React.useEffect(() => {
     const onExpired = () => {
+      // Queued offline records are NOT touched here: they stay on the device
+      // and sync after the same user signs in again (PRD §8.4).
       setUser(null);
       setBusinessState(null);
+      setOfflineSession(false);
       if (typeof window !== "undefined" && !window.location.pathname.startsWith("/login")) {
         router.replace("/login?expired=1");
       }
@@ -117,6 +153,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (!discard) return;
       }
       await idbStorage.clearScope(scope);
+      await clearIdentity();
       // Also drop service-worker page/asset caches so another account on a
       // shared device can never re-open this business's cached pages offline.
       if (typeof caches !== "undefined") {
@@ -142,13 +179,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       business,
       loading,
       error,
+      offlineSession,
       signIn,
       signUp,
       signOut,
       refresh,
       setBusiness: setBusinessState,
     }),
-    [user, business, loading, error, signIn, signUp, signOut, refresh],
+    [user, business, loading, error, offlineSession, signIn, signUp, signOut, refresh],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

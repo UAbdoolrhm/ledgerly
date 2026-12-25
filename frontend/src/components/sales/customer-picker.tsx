@@ -13,6 +13,7 @@ import { cn } from "@/lib/cn";
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { formatPhone } from "@/lib/phone";
 
 export type CustomerMode = "existing" | "walk_in" | "new";
 
@@ -83,7 +84,7 @@ export function CustomerPicker({
   const options: ComboboxOption[] = source.map((customer) => ({
     id: customer.id,
     label: customer.full_name,
-    sublabel: customer.phone_number ?? undefined,
+    sublabel: customer.phone_number ? formatPhone(customer.phone_number) : undefined,
   }));
 
   return (

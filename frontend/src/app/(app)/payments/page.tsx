@@ -21,6 +21,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/empty-state";
 import type { Sale } from "@/types/api";
+import { formatPhone } from "@/lib/phone";
 
 /** Tolerant shape for GET /payments rows (PRD §7.8). */
 interface PaymentRow {
@@ -297,7 +298,7 @@ export default function PaymentsPage() {
                           {customer.full_name}
                         </Link>
                         <span className="block text-[13px] text-[var(--text-secondary)]">
-                          {customer.phone_number ?? "No phone number"}
+                          {customer.phone_number ? formatPhone(customer.phone_number) : "No phone number"}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-right">

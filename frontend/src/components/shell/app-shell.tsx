@@ -120,8 +120,17 @@ function MobileTopBar({ title }: { title: string }) {
  * actionable retry, shown above page content on every screen.
  */
 export function SyncBanner() {
-  const { online, actionRequired, pendingCount, failedCount, conflictCount, syncing, syncNow, lastError } =
-    useSync();
+  const {
+    online,
+    actionRequired,
+    pendingCount,
+    failedCount,
+    conflictCount,
+    syncing,
+    syncNow,
+    lastError,
+    sessionExpired,
+  } = useSync();
 
   if (online && !actionRequired && pendingCount === 0) return null;
 
@@ -159,13 +168,24 @@ export function SyncBanner() {
     >
       <CloudAlert className="h-4 w-4 shrink-0" aria-hidden />
       <span className="flex-1">
-        {conflictCount > 0
-          ? `${conflictCount} record${conflictCount > 1 ? "s" : ""} need${conflictCount > 1 ? "" : "s"} your attention — they changed on another device.`
+        {sessionExpired
+          ? "Your sign-in has expired. Sign in again to back up the records saved on this device — they are safe."
+          : conflictCount > 0
+          ? `${conflictCount} record${conflictCount > 1 ? "s" : ""} need${conflictCount > 1 ? "" : "s"} your attention.`
           : failedCount > 0
             ? `${failedCount} record${failedCount > 1 ? "s" : ""} couldn't be backed up. They're still safe on this device.`
             : lastError || "Some records are waiting to be backed up."}
       </span>
-      {retry}
+      {conflictCount > 0 && !sessionExpired ? (
+        <Link
+          href="/settings#device-storage"
+          className="inline-flex h-9 shrink-0 items-center rounded-[var(--radius-control)] border border-current px-3 text-[13px] font-semibold"
+        >
+          Review
+        </Link>
+      ) : (
+        retry
+      )}
     </div>
   );
 }

@@ -5,7 +5,34 @@
 **Product category:** Multi-tenant digital business logbook  
 **Platform:** Mobile-first Progressive Web App (PWA), responsive on desktop  
 **Initial market:** Small businesses, traders and independent sellers, with Nigerian localization  
-**Status:** MVP specification
+**Status:** MVP specification — Revision 2 (16 December 2026)
+
+---
+
+## REVISION 2 — WHAT CHANGED
+
+Revision 2 keeps the original scope and settles decisions Revision 1 left open. Sections that changed are marked **[R2]**.
+
+**Added**
+- iPhone and Android installation without an app store: an install guide screen, iOS-specific PWA behaviour and a supported-platform matrix (§4.6 Screen 13, §8.6).
+- Protection of offline records: persistent-storage request, local backup export, and no data loss when a session expires while offline (§8.2, §8.4, Journey F).
+- Debt reminders and customer statements shared through WhatsApp (Journey G, §10.3).
+- Phone number collected at sign-up and stored in E.164 format; phone-code sign-in planned for later (§4.6 Screen 1, §5.7).
+- A data and performance budget for low-bandwidth, expensive mobile data (§9.4).
+- A glossary of standard terms (§3.3), a standard status vocabulary (§5.9) and a decisions log (§19).
+
+**Decided** (previously optional or vague)
+- Refunds are out of the MVP. Mistakes are corrected by voiding; the `refunded` status is removed (§5.2, §6.3 I, §7.8).
+- Editing rule: a sale's financial fields are editable only until its first payment; after that the sale is voided and re-recorded (§5.4).
+- Transaction numbers are assigned by the server; offline sales show a temporary device reference until synced (§5.6).
+- Payments on existing sales may be recorded offline; an overpayment detected at sync becomes an "action required" item (§8.3, §8.4).
+- "Download PDF" means a generated PDF file, not only the browser print dialog (§10.1).
+
+**Standardized**
+- Rounding: half-up to 2 decimal places for money and 3 for quantities, at line level, identically on client and server (§5.5).
+- Dates: sales use the business-local `sale_date`; payments use their own `payment_date` (§5.8).
+- Error envelope and error codes (§7.2).
+- The word **Records** for the sales history everywhere in the interface (§3.3).
 
 ---
 
@@ -73,6 +100,10 @@ Do not make these mandatory for the first release:
 - Complex warehouse management.
 - AI chatbot or AI-generated business advice.
 - Subscription billing and complex SaaS plans.
+- **[R2]** Native App Store / Play Store apps. The PWA is installed from the browser (§8.6).
+- **[R2]** Refunds. Corrections use void workflows in the MVP (§5.4).
+- **[R2]** Expense recording and profit reporting (planned for the first release after the MVP).
+- **[R2]** Sign-in by SMS or WhatsApp one-time code (planned; each code has a per-message cost).
 
 These can be considered after the core product is validated.
 
@@ -112,8 +143,9 @@ Authorization must be enforced by the backend, not merely by hiding frontend con
 3. User creates a business profile.
 4. User selects a business type and currency.
 5. User sees a short onboarding guide.
-6. User lands on the dashboard.
-7. User can immediately record a sale without first configuring inventory.
+6. **[R2]** User is offered the install guide (Screen 13) for their device. Installing is recommended but never required.
+7. User lands on the dashboard.
+8. User can immediately record a sale without first configuring inventory.
 
 #### Journey B: Record a sale to a new customer
 
@@ -165,6 +197,23 @@ Authorization must be enforced by the backend, not merely by hiding frontend con
 6. The server validates and stores the transaction.
 7. The client marks it synchronized only after server confirmation.
 8. If synchronization fails, the record remains safely stored locally and the user sees an understandable error.
+9. **[R2]** If the user's session has expired by the time connectivity returns, the app asks them to sign in again. Queued records stay on the device through the new sign-in and sync afterwards. A session expiry never discards queued records.
+
+#### Journey G: Remind a customer about a balance [R2]
+
+1. User opens a customer with an outstanding balance, or the outstanding balances list.
+2. User selects **Send reminder** or **Share statement**.
+3. The app prepares a short message (business name, amount owed, optional list of unpaid sales) or a statement PDF.
+4. The app opens WhatsApp or the device share sheet with the message ready. The user sends it themselves.
+5. The app records that a reminder was prepared (date and user) on the customer's history. It never sends messages automatically.
+
+#### Journey H: Install Ledgerly on a phone [R2]
+
+1. User opens the Ledgerly link in their phone's browser.
+2. On Android Chrome, the app shows an **Install app** button that triggers the browser's install prompt.
+3. On iPhone/iPad Safari, the app shows the steps: tap **Share**, then **Add to Home Screen**, then **Add**.
+4. User opens Ledgerly from the home-screen icon. It runs full-screen like a native app.
+5. On iPhone, the installed app does not share Safari's sign-in, so the user signs in once inside the installed app.
 
 ---
 
@@ -209,6 +258,24 @@ Use a collapsible left sidebar with the same destinations. The main content shou
 11. Offline storage and synchronization
 12. Audit history
 13. Notifications
+14. **[R2]** Installation guide and device storage status
+
+### 3.3 Standard terminology [R2]
+
+Use these words consistently in the interface, documentation and code comments.
+
+| Term | Meaning | Do not use in the interface |
+|---|---|---|
+| **Sale** | One customer transaction with one or more items | Order, invoice (except where a receipt is meant) |
+| **Records** | The screen listing all sales (sales history) | Transactions, Sales history, Logbook |
+| **Transaction number** | The server-assigned reference, e.g. `TXN-20261216-0007` | Invoice number |
+| **Device reference** | Temporary reference shown for a sale not yet synced, e.g. `Device-7F3A` | — |
+| **Payment** | Money received against a sale; append-only | Deposit, instalment (may appear in help text only) |
+| **Balance** | Amount still owed on a sale or by a customer | Debt (allowed in reports labelled "Debts") |
+| **Void** | Cancel a sale or payment with a reason; the record is kept | Delete |
+| **Archive** | Hide a customer or product from active lists; history is kept | Delete |
+| **Saved on this device** | Stored locally, not yet confirmed by the server | Saved, Backed up |
+| **Backed up** | Confirmed stored on the server | Synced (allowed in technical screens) |
 
 ---
 
@@ -289,6 +356,8 @@ Provide:
 
 Keep forms short and mobile-friendly. Do not ask for unnecessary business details during account creation.
 
+**[R2]** Sign-up collects full name, email, password and an optional phone number. The phone number is stored in E.164 format (§5.7) so phone-code sign-in can be added later without asking users again. Email remains the MVP sign-in and password-reset identifier.
+
 #### Screen 2: Business onboarding
 
 Collect:
@@ -334,7 +403,7 @@ Fields:
 |---|---|
 | Transaction date | Defaults to current business-local date; editable |
 | Customer | Search existing or create new; optional for walk-in |
-| Customer phone | Populate from selected customer; editable only through customer workflow or explicit override |
+| Customer phone | Populate from selected customer; editable only through customer workflow or explicit override. Normalized to E.164 (§5.7) |
 | Customer address | Populate from customer; allow order-specific delivery address |
 | Sale items | One or more items |
 | Product | Existing product or custom item |
@@ -373,13 +442,15 @@ Validation:
 - Quantity must be greater than zero.
 - Unit price and discounts must be non-negative.
 - Discounts must not make the total negative.
-- Payments cannot exceed the amount due unless an explicit overpayment/refund workflow is implemented.
+- Payments cannot exceed the amount due (**[R2]** no overpayment or refund workflow in the MVP).
 - A payment method is required for a positive payment.
 - Delivery address is required when delivery is requested.
 - Prevent accidental duplicate submissions.
 - Display a review step or clear total before final save.
 
-#### Screen 5: Records / Sales history
+**[R2]** After saving, the success state shows the transaction number when online. When offline it shows the device reference and the label **Saved on this device**, and later shows the transaction number once the server confirms the sale (§5.6).
+
+#### Screen 5: Records
 
 Display:
 - Transaction number
@@ -421,7 +492,7 @@ Actions:
 - Update delivery
 - Share/download receipt
 - Print receipt
-- Edit permitted details
+- Edit permitted details (**[R2]** see §5.4 for exactly which fields)
 - Cancel/void transaction with reason and audit trail, subject to permissions
 
 Do not silently delete financial records.
@@ -455,6 +526,8 @@ Actions:
 - Open WhatsApp using a properly formatted phone number
 - View transaction history
 - Archive customer
+- **[R2]** Send balance reminder through WhatsApp or the share sheet (Journey G)
+- **[R2]** Share or download a customer statement: every sale and payment in a chosen date range, with opening and closing balance
 
 Do not expose customer information to another business.
 
@@ -503,7 +576,8 @@ Payment statuses:
 - Unpaid
 - Partially paid
 - Paid
-- Refunded (only where a refund workflow has been recorded)
+
+**[R2]** There is no Refunded status in the MVP (§5.2). A voided sale shows the sale status **Voided** instead of a payment status.
 
 A sale may have multiple payments. Each payment must be stored as a separate record. Never overwrite previous payment entries.
 
@@ -552,7 +626,7 @@ Filters:
 
 Export:
 - CSV
-- PDF
+- PDF (**[R2]** a generated PDF file, §10.1)
 
 Every report must define what it measures. Sales value, payment receipts, refunds and outstanding balances must not be mixed into one ambiguous figure.
 
@@ -575,6 +649,19 @@ Include:
 - Privacy policy
 - Terms of service
 - Logout
+- **[R2]** Install app (opens Screen 13)
+- **[R2]** Device storage: whether persistent storage was granted, records saved on this device, last backup time, and **Export unsynced records** (§8.2)
+
+#### Screen 13: Install guide [R2]
+
+Detect the platform and show only the relevant instructions:
+
+- **Android / desktop Chromium:** an **Install app** button using the browser's install prompt (`beforeinstallprompt`).
+- **iPhone / iPad (Safari):** illustrated steps: **Share** → **Add to Home Screen** → **Add**. Note that the user signs in once more inside the installed app.
+- **iPhone in another browser** (Chrome, WhatsApp in-app browser): explain how to open the link in Safari, or in a browser that supports Add to Home Screen on the user's iOS version.
+- **Already installed** (running in standalone mode): hide the guide.
+
+Show the guide after onboarding and from Settings. Do not show it repeatedly once dismissed; offer it again only from Settings or after an offline-data warning.
 
 ---
 
@@ -585,7 +672,7 @@ Include:
 - A sale contains one or more sale items.
 - A sale may have no customer for a walk-in transaction.
 - A sale can have zero, one or many payment records.
-- A sale's payment status is derived from its total, valid payments and refunds.
+- A sale's payment status is derived from its total and valid (`recorded`) payments.
 - A sale's balance must never be negative unless a separately designed credit/overpayment feature explicitly supports it.
 - A sale total is calculated from immutable item-price snapshots and discounts.
 - Editing a product's current price must not change historical sale totals.
@@ -600,7 +687,9 @@ For a normal sale:
 - Partially paid: valid net payments > 0 and valid net payments < amount due.
 - Paid: valid net payments = amount due.
 
-If refunds are supported, define how refunded amounts affect net payments and status. Do not simply change a payment record from paid to deleted.
+**[R2]** Refunds are not part of the MVP. "Valid net payments" means the sum of payments with status `recorded`; voided payments are excluded. A voided sale has no payment status. Never change a payment record from paid to deleted.
+
+If refunds are added later, they must be separate negative ledger entries that reduce net payments, never edits to existing payments.
 
 ### 5.3 Delivery rules
 
@@ -614,9 +703,61 @@ If refunds are supported, define how refunded amounts affect net payments and st
 
 - Do not hard-delete completed financial transactions.
 - Use void/cancel workflows with a reason and audit event.
-- Restrict editing of financial fields after payment has been received. If an adjustment is necessary, use an auditable adjustment/refund process.
+- Restrict editing of financial fields after payment has been received. **[R2]** If an adjustment is necessary, void and re-record the sale (rule below).
 - Preserve historical item descriptions and prices.
 - Soft deletion or archival should be used for customers and products referenced by historical records.
+
+**[R2] Editing rule:**
+
+| Field | Before any payment | After the first payment |
+|---|---|---|
+| Notes | Editable | Editable |
+| Customer | Editable | Locked |
+| Order discount | Editable | Locked |
+| Items, quantities, prices | Locked once saved | Locked |
+| Delivery details | Editable through the delivery workflow | Editable through the delivery workflow |
+
+To change items or prices, or anything locked after payment, void the sale with a reason (which also voids its payments) and record a new sale. Every edit and void creates an audit event.
+
+### 5.5 Rounding [R2]
+
+- Money: 2 decimal places, rounding half-up. Quantities: 3 decimal places, rounding half-up.
+- Round each line total (`quantity × unit_price − line_discount`) to 2 places, then sum the rounded lines.
+- The client (decimal.js) and server (Python `Decimal`, `ROUND_HALF_UP`) must use the same rule; the server's result is authoritative.
+- Never use binary floating point for money in either place.
+
+### 5.6 Transaction numbers [R2]
+
+- The server assigns the transaction number when it stores the sale: `TXN-YYYYMMDD-####`, a per-business, per-day sequence based on the business-local sale date.
+- An offline sale is identified by its client-generated UUID. Until synced, the interface shows a device reference derived from that UUID (e.g. `Device-7F3A`) and the label **Saved on this device**.
+- After sync, the device reference is replaced by the transaction number everywhere. Receipts shared before sync show the device reference and state that the sale is not yet backed up.
+
+### 5.7 Phone numbers [R2]
+
+- Store phone numbers in E.164 format (`+2348012345678`).
+- Input in Nigerian local format (`08012345678`, `8012345678`) is converted using +234 by default. The default country follows the business's country setting.
+- International numbers entered with `+` and a country code are accepted.
+- Display numbers in a readable local format. WhatsApp links use the E.164 digits without `+` (`https://wa.me/2348012345678`).
+- Phone numbers are not unique per customer (§6.3 D).
+
+### 5.8 Dates [R2]
+
+- A sale belongs to its `sale_date`: a business-local calendar date chosen when recording (default: today in the business's time zone).
+- A payment belongs to its own `payment_date` (stored UTC, reported in the business's time zone). A sale on Monday paid on Friday counts in Monday's sales and Friday's payments.
+- Day, week and month boundaries in reports use the business's time zone. Weeks start on Monday.
+- Event timestamps (`created_at`, status changes) are server time in UTC; client clocks are never authoritative.
+
+### 5.9 Standard status vocabulary [R2]
+
+One list, shared by the database, API, frontend types and labels. Define it once per side and test that the two match.
+
+| Kind | Values (API) | Labels |
+|---|---|---|
+| Sale status | `draft`, `completed`, `voided` | Draft, Completed, Voided |
+| Payment status (derived per sale) | `unpaid`, `partially_paid`, `paid` | Unpaid, Partially paid, Paid |
+| Payment record status | `recorded`, `voided` | Recorded, Voided |
+| Delivery status | `not_required`, `pending`, `preparing`, `dispatched`, `delivered`, `failed`, `cancelled` | as §4.6 Screen 10 |
+| Sync status (client) | `pending`, `syncing`, `synced`, `failed`, `conflict` | Saved on this device, Backing up…, Backed up, Couldn't back up, Action required |
 
 ---
 
@@ -737,6 +878,8 @@ Unique constraint: `(business_id, user_id)`.
 | updated_at | TIMESTAMPTZ | Required |
 | archived_at | TIMESTAMPTZ | Nullable |
 
+**[R2]** Record each prepared balance reminder as an audit event (`customer.reminder_prepared`) rather than a new table.
+
 Index by `(business_id, full_name)` and `(business_id, phone_number)`. Do not require phone uniqueness by default; families or shared numbers may exist. If duplicate warnings are implemented, make them advisory.
 
 #### E. `product_categories`
@@ -799,7 +942,7 @@ Unique SKU per business when a SKU is supplied. Product stock must not be change
 
 Unique constraint: `(business_id, transaction_number)`. Add indexes for `(business_id, sale_date)`, `(business_id, customer_id)` and status filters.
 
-Do not store a mutable balance as the authoritative source. Calculate it from the sale total and valid payment/refund ledger entries, or maintain a cached aggregate that is transactionally reconciled against the ledger.
+Do not store a mutable balance as the authoritative source. Calculate it from the sale total and valid payment ledger entries (**[R2]** `recorded` payments), or maintain a cached aggregate that is transactionally reconciled against the ledger.
 
 #### H. `sale_items`
 
@@ -832,12 +975,12 @@ Store snapshots so historical sales remain accurate when product details change.
 | payment_method | VARCHAR(40) | Required |
 | payment_reference | VARCHAR(150) | Nullable |
 | payment_date | TIMESTAMPTZ | Required |
-| status | VARCHAR(20) | recorded/voided/refunded or equivalent ledger model |
+| status | VARCHAR(20) | **[R2]** `recorded` or `voided` (refunds are out of the MVP) |
 | notes | TEXT | Nullable |
 | recorded_by | UUID | FK users.id |
 | created_at | TIMESTAMPTZ | Required |
 
-Payments should be append-only in normal operation. Corrections should use explicit void/refund/adjustment records with reasons and audit events. Define and test how refunds affect net paid amounts.
+Payments should be append-only in normal operation. **[R2]** Corrections use explicit void records with reasons and audit events. Net paid = sum of `recorded` payments.
 
 #### J. `deliveries`
 
@@ -1015,6 +1158,16 @@ Base path: `/api/v1`
 - OpenAPI documentation.
 - Avoid leaking internal stack traces or database details.
 
+**[R2] Error envelope.** Every error response uses:
+
+```json
+{ "error": { "code": "payment_exceeds_balance", "message": "Plain-language explanation.", "details": {} } }
+```
+
+- `code` is a stable snake_case identifier the frontend can switch on; `message` is safe to show users; `details` is optional (e.g. field errors for 422).
+- Keep a single documented list of error codes in `docs/API.md`, and map each code the frontend handles to a plain-language message.
+- Status codes: 400 bad request, 401 not signed in / session expired, 403 not permitted, 404 not found (also used for another business's records), 409 conflict, 422 validation, 429 rate limited.
+
 ### 7.3 Authentication endpoints
 
 | Method | Endpoint | Purpose |
@@ -1055,6 +1208,7 @@ Business switching must verify membership and update the active context safely.
 | DELETE | `/customers/{id}` | Archive customer |
 | GET | `/customers/{id}/sales` | Customer purchase history |
 | GET | `/customers/{id}/summary` | Customer totals and balance |
+| GET | `/customers/{id}/statement` | **[R2]** Sales and payments in a date range with opening/closing balance (JSON or PDF) |
 
 ### 7.6 Product endpoints
 
@@ -1090,10 +1244,11 @@ Create-sale operation must atomically create the sale, its sale items, and any i
 | GET | `/sales/{id}/payments` | List payments |
 | POST | `/sales/{id}/payments` | Record payment |
 | POST | `/payments/{id}/void` | Void payment with reason and permission |
-| POST | `/sales/{id}/refunds` | Record refund, if refund workflow is enabled |
 | GET | `/payments` | Business payment list/filter |
 
 Every payment operation must lock or safely serialize relevant financial updates to prevent concurrent overpayment. Use a database transaction and idempotency.
+
+**[R2]** No refund endpoint in the MVP (§5.2).
 
 ### 7.9 Delivery endpoints
 
@@ -1143,6 +1298,8 @@ Define a documented sync protocol, including operation IDs, idempotency, server 
 - Update notification when a new version is available.
 - Offline fallback.
 - HTTPS in production.
+- **[R2]** Apple-specific metadata: `apple-touch-icon` (180px), `apple-mobile-web-app-capable`, status-bar style and title, so the home-screen icon and launch look right on iPhone.
+- **[R2]** Platform-aware install guide (§4.6 Screen 13). iOS never shows an automatic install prompt.
 
 ### 8.2 Local storage
 
@@ -1157,6 +1314,12 @@ Store only the data required for the active business and offline workflows, such
 - Sync metadata and server cursors
 
 Define data retention and logout behavior. Shared-device users must not be able to see another user's locally cached business data.
+
+**[R2] Keeping local data safe:**
+- After sign-in, request persistent storage (`navigator.storage.persist()`). Show the result in Settings → Device storage.
+- Safari may clear storage for sites that are not installed and not visited for about 7 days. Installed home-screen apps are generally exempt. When persistent storage is not granted and records are pending, encourage installing the app and syncing.
+- Provide **Export unsynced records** (a JSON or CSV file the user saves) so pending records can be recovered if the device's storage is cleared or the server keeps rejecting them.
+- On logout: if records are pending, warn with the count and require explicit confirmation before discarding them; then clear that user's and business's local data and service-worker caches.
 
 ### 8.3 Offline transaction workflow
 
@@ -1173,6 +1336,8 @@ Define data retention and logout behavior. Shared-device users must not be able 
 11. If the request fails or times out, retry using the same idempotency key.
 12. Never remove the local pending record before server confirmation.
 
+**[R2] Offline payments on existing sales** are allowed for sales already cached on the device. They follow the same queue and idempotency rules. The client checks against the balance it knows; the server re-checks against the authoritative balance. If the payment would exceed the balance (for example because another device recorded a payment meanwhile), the server rejects it with `payment_exceeds_balance` and the client marks it **Action required**, showing the current balance and letting the user adjust the amount or discard the entry.
+
 Do not rely exclusively on browser Background Sync; support varies across browsers.
 
 ### 8.4 Conflict handling
@@ -1185,6 +1350,8 @@ Do not rely exclusively on browser Background Sync; support varies across browse
 - Define behavior for a product or customer archived on another device while an offline sale references it.
 - Preserve offline data until it is safely synchronized or the user explicitly resolves the conflict.
 - Explain sync failures in simple language.
+- **[R2]** A 401 response during sync pauses the queue and asks the user to sign in again. It never marks entries failed or discards them. After sign-in, the queue resumes only if the signed-in user and active business match the queued entries' scope.
+- **[R2]** A sale referencing a customer or product archived on another device is still accepted: archived records remain valid references for history. A record deleted outright cannot happen (§5.4).
 
 ### 8.5 Offline UI states
 
@@ -1197,6 +1364,23 @@ Display:
 - Sync failed / action required
 
 Make the difference between **saved on this device** and **backed up to the server** clear to the user.
+
+### 8.6 Supported platforms and iPhone behaviour [R2]
+
+Ledgerly is distributed only as a PWA in the MVP: no App Store or Play Store listing and no Apple developer account.
+
+| Platform | Install | Offline | Notes |
+|---|---|---|---|
+| Android, Chrome (recent) | Install prompt | Full | Reference platform |
+| iPhone/iPad, Safari (iOS 16.4+) | Share → Add to Home Screen | Full once installed | No automatic install prompt; separate sign-in in the installed app; web push only when installed |
+| iPhone, other browsers | Depends on iOS version; guide users to Safari if unsupported | Partial | In-app browsers (e.g. WhatsApp) are not supported for installing |
+| Desktop Chromium (Chrome, Edge) | Install button in address bar | Full | |
+| Desktop Safari / Firefox | Use in a tab | Partial | Supported for online use |
+
+iPhone-specific rules:
+- Do not rely on Background Sync (unsupported on iOS). Sync on app open, on reconnect, when returning to the foreground and on user request.
+- Assume storage can be cleared for non-installed use (§8.2).
+- Test the share sheet, WhatsApp links, printing and PDF download on iOS Safari and in installed mode.
 
 ---
 
@@ -1242,6 +1426,17 @@ Make the difference between **saved on this device** and **backed up to the serv
 - Production environment separation from development.
 - Graceful handling of temporary network and server failures.
 
+### 9.4 Data and performance budget [R2]
+
+Mobile data is expensive for the target users, and many use low-end Android phones.
+
+- First load of the app shell: no more than about 300 KB of compressed JavaScript; later visits load from the service worker cache.
+- Usable (interactive) within 5 seconds on a mid-range Android phone over a 3G-class connection.
+- List endpoints are paginated; the dashboard loads in one summary request.
+- Sync transfers only changes since the last cursor, never a full re-download.
+- Images (logos, product photos) are resized on upload and never required for core flows.
+- Avoid web fonts or large libraries that are not needed on the New Sale screen.
+
 ---
 
 ## 10. RECEIPTS, EXPORTS AND COMMUNICATION
@@ -1270,7 +1465,7 @@ Receipt should include:
 Allow:
 - View receipt
 - Print receipt
-- Download PDF
+- Download PDF (**[R2]** a generated PDF file the user can save or share, not only the print dialog)
 - Share through the device share sheet where supported
 - Share through WhatsApp using a user-initiated action
 
@@ -1287,7 +1482,14 @@ Business owners should be able to export:
 - Deliveries
 - Reports
 
-Provide CSV for structured records and PDF for readable reports/reports. Exports must respect business authorization and include clear date ranges and currency.
+Provide CSV for structured records and PDF for readable reports/receipts. Exports must respect business authorization and include clear date ranges and currency.
+
+### 10.3 Balance reminders and customer statements [R2]
+
+- **Reminder message:** a short, editable text, e.g. "Hello Ada, this is Bola Fabrics. Your balance with us is ₦25,000 for purchases on 3 and 10 December. Thank you." Opened in WhatsApp (`wa.me` link with the customer's E.164 number) or the share sheet.
+- **Statement:** a PDF listing every sale and payment for the customer in a date range, with opening balance, closing balance and the business's contact details.
+- Both are user-initiated. Nothing is sent automatically.
+- Each prepared reminder is recorded in the audit log and shown on the customer's history ("Reminder prepared, 16 Dec 2026, by Bola").
 
 ---
 
@@ -1295,9 +1497,9 @@ Provide CSV for structured records and PDF for readable reports/reports. Exports
 
 Use consistent definitions across dashboard, reports and exports.
 
-- **Gross sales:** Sum of completed sale totals before refunds, using the documented discount treatment.
-- **Net sales:** Completed sales less recorded refunds/adjustments, according to the documented accounting definition.
-- **Payments received:** Valid payment entries received in the selected period, net of applicable refunds if the report is defined that way.
+- **Gross sales:** Sum of completed (non-voided) sale totals after line and order discounts, by `sale_date`.
+- **Net sales:** **[R2]** Equal to gross sales in the MVP, because refunds are out of scope. Voided sales are excluded from both.
+- **Payments received:** **[R2]** Sum of `recorded` payments whose `payment_date` falls in the selected period (business-local).
 - **Outstanding balance:** Amount due on valid sales minus net valid payments allocated to those sales.
 - **Pending deliveries:** Deliveries not yet delivered, failed or cancelled, according to the selected status definition.
 - **Transaction count:** Number of completed sales in the selected period.
@@ -1328,7 +1530,10 @@ Test:
 - Partial payment.
 - Multiple payments.
 - Payment overrun prevention.
-- Refund/void behavior, if implemented.
+- Void behavior (sale void also voids its payments).
+- **[R2]** Editing rule (§5.4): customer and discount locked after first payment.
+- **[R2]** Phone normalization (§5.7) and rounding parity with the frontend (§5.5).
+- **[R2]** Status and error-code lists match between backend and frontend.
 - Delivery status transitions.
 - Audit events.
 - Idempotent create-sale requests.
@@ -1374,6 +1579,11 @@ Test:
 - Conflict handling
 - Update flow
 - Logout and local-data isolation
+- **[R2]** Install guide shows the right instructions per platform and hides when installed
+- **[R2]** Session expiry while offline: queued records survive re-sign-in and then sync
+- **[R2]** Offline payment rejected for overpayment becomes Action required
+- **[R2]** Persistent-storage request and Export unsynced records
+- **[R2]** WhatsApp reminder link opens with a correctly formatted number on Android and iPhone
 
 ### 12.4 Acceptance criteria
 
@@ -1394,6 +1604,8 @@ The MVP is acceptable when a real business owner can:
 13. Record a sale offline after initial setup.
 14. Synchronize offline records without duplicates.
 15. Trust that another business cannot access their records.
+16. **[R2]** Install Ledgerly on an iPhone from Safari without any app store, and record a sale offline there.
+17. **[R2]** Send a customer a balance reminder through WhatsApp.
 
 ---
 
@@ -1459,6 +1671,8 @@ The MVP is acceptable when a real business owner can:
 - Idempotent synchronization.
 - Conflict handling.
 - Offline and sync UI.
+- **[R2]** Install guide (Screen 13), persistent storage, unsynced-record export.
+- **[R2]** Session-expiry handling for the sync queue.
 
 **Deliverable:** Tested installable PWA with safe offline sales recording.
 
@@ -1470,6 +1684,7 @@ The MVP is acceptable when a real business owner can:
 - Customer and product reports.
 - CSV and PDF exports.
 - Receipts and sharing.
+- **[R2]** Balance reminders and customer statements.
 
 **Deliverable:** Useful business summaries and portable records.
 
@@ -1588,6 +1803,13 @@ The frontend and backend must be deployed under a configuration that supports se
 | CSV export | Must have |
 | PDF receipt | Important |
 | WhatsApp sharing | Important |
+| **[R2]** Install guide (iPhone and Android) | Must have |
+| **[R2]** Offline-data protection (persistent storage, session-expiry safety, unsynced export) | Must have |
+| **[R2]** Balance reminders via WhatsApp | Important |
+| **[R2]** Customer statements (PDF) | Important |
+| **[R2]** Phone-code (OTP) sign-in | Later |
+| **[R2]** Expenses and profit | Later |
+| **[R2]** Refunds | Later |
 | Advanced inventory | Later |
 | AI insights | Later |
 | Subscription billing | Later |
@@ -1637,3 +1859,38 @@ A business owner must be able to record:
 The owner must be able to retrieve the record, understand the business's basic performance and safely retain records even when internet connectivity is unreliable.
 
 **The product succeeds when a small business owner can confidently stop relying on a paper notebook for everyday sales records and use Ledgerly instead.**
+
+---
+
+## 19. DECISIONS LOG AND OPEN QUESTIONS [R2]
+
+### 19.1 Decisions
+
+| # | Decision | Reason | Section |
+|---|---|---|---|
+| D1 | Distribute as a PWA only; no app stores in the MVP | Avoids Apple developer enrolment and review; one codebase for iPhone, Android and desktop | §8.6 |
+| D2 | Refunds out of the MVP; remove `refunded` status | Keeps the payment ledger simple; voids cover mistakes | §5.2 |
+| D3 | Financial fields locked after first payment; corrections by void and re-record | Keeps receipts already given to customers truthful | §5.4 |
+| D4 | Server assigns transaction numbers; device reference until synced | Prevents duplicate numbers from offline devices | §5.6 |
+| D5 | Offline payments allowed; server re-checks balance | Collecting debts often happens without signal; the server stays authoritative | §8.3 |
+| D6 | Phone numbers stored in E.164, +234 default | Reliable search, WhatsApp links and future phone sign-in | §5.7 |
+| D7 | Half-up rounding at line level on client and server | Totals match between the phone and the server | §5.5 |
+| D8 | PDF means a generated file | Users need a file to share on WhatsApp, not a print dialog | §10.1 |
+| D9 | "Records" is the name of the sales history | One word in navigation, headings and help | §3.3 |
+
+### 19.1a Implementation status (16 December 2026)
+
+Implemented: D1 (install guide, iOS handling), D2, D3 (existing rule confirmed), D4, D5, D6, D7 (existing), D9 (Records naming), offline-data protection (§8.2, §8.4), reminders and statements (§10.3), standard status vocabulary (§5.9) with contract tests.
+
+Not yet implemented: D8 — receipts and statements use the browser's print dialog ("Print / Save PDF"), not a generated PDF file; payment-status and delivery-status filters on reports (the API ignores them).
+
+### 19.2 Open questions
+
+| # | Question | Needed before |
+|---|---|---|
+| Q1 | Final product name and domain (the name must stay configurable) | Public launch |
+| Q2 | Which provider and channel for phone-code sign-in (SMS or WhatsApp), and its cost per message | Starting OTP work |
+| Q3 | Should expenses come before or after multi-user staff accounts in the next release? | Post-MVP planning |
+| Q4 | Hosting provider and region for the database (latency to Nigeria and data-protection requirements) | Staging deployment |
+| Q5 | Data retention periods for audit logs, deleted accounts and backups (NDPA review) | Public launch |
+

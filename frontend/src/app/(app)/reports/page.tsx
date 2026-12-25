@@ -494,7 +494,7 @@ export default function ReportsPage() {
                 >
                   <option value="all">All</option>
                   <option value="unpaid">Unpaid</option>
-                  <option value="partial">Partially paid</option>
+                  <option value="partially_paid">Partially paid</option>
                   <option value="paid">Paid</option>
                 </Select>
               </div>

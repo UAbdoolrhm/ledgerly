@@ -143,6 +143,9 @@ def customer_summary(db: Session, ctx: BusinessContext, customer_id: uuid.UUID) 
     customer = _customer_or_404(db, ctx.business_id, customer_id)
     summary = cust_repo.sale_summary(db, ctx.business_id, customer_id)
     summary["customer"] = customer
+    from app.services.statement import last_reminder_at
+
+    summary["last_reminder_at"] = last_reminder_at(db, ctx, customer_id)
     return summary
 
 

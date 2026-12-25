@@ -25,7 +25,7 @@ import { formatDate, formatDateTime } from "@/lib/dates";
 import { deliveryStatusLabel, paymentStatusLabel, paymentMethodLabel, unitLabel, isStandardUnit } from "@/lib/units";
 import { telLink, whatsappLink } from "@/lib/filters";
 import { getLocalSales } from "@/offline/queue";
-import { makeScope, type LocalSale } from "@/offline/types";
+import { deviceReference, makeScope, type LocalSale } from "@/offline/types";
 import { PageHeader } from "@/components/shell/app-shell";
 import { Receipt, receiptText } from "@/components/sales/receipt";
 import { RecordPaymentDialog } from "@/components/records/record-payment-dialog";
@@ -132,8 +132,8 @@ export default function TransactionDetailPage() {
           <ArrowLeft className="h-4 w-4" aria-hidden /> Back
         </Button>
         <PageHeader
-          title="Pending transaction"
-          description="Saved on this device — not yet backed up to the server."
+          title={deviceReference(local.local_id)}
+          description="Saved on this device — not yet backed up to the server. It gets its transaction number once backed up."
           actions={
             <Badge tone="warning" dot>
               Pending sync

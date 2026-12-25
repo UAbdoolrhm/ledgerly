@@ -260,6 +260,6 @@ export function derivePaymentState(
   const balance = balanceRaw.isNegative() ? new Decimal(0) : balanceRaw;
   const status =
     sale.payment_status ??
-    (paid.isZero() ? "unpaid" : balance.isZero() ? "paid" : "partial");
+    (paid.isZero() ? "unpaid" : balance.isZero() ? "paid" : "partially_paid");
   return { amountPaid: paid.toFixed(2), balance: balance.toFixed(2), status };
 }

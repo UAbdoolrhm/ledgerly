@@ -4,7 +4,9 @@ import type {
   Customer,
   CustomerInput,
   CustomerSummary,
+  CustomerStatement,
   CustomerSummaryTotals,
+  PreparedReminder,
   Paginated,
   Sale,
 } from "@/types/api";
@@ -65,5 +67,17 @@ export const customerService = {
 
   async summary(id: string): Promise<CustomerSummaryTotals> {
     return apiFetch<CustomerSummaryTotals>(`/customers/${id}/summary`);
+  },
+
+  /** Statement for a date range (PRD §10.3). Dates are business-local YYYY-MM-DD. */
+  async statement(id: string, range: { from?: string; to?: string } = {}): Promise<CustomerStatement> {
+    return apiFetch<CustomerStatement>(`/customers/${id}/statement`, {
+      query: { from: range.from, to: range.to },
+    });
+  },
+
+  /** Prepare a balance reminder; the user sends it themselves (Journey G). */
+  async prepareReminder(id: string): Promise<PreparedReminder> {
+    return apiFetch<PreparedReminder>(`/customers/${id}/reminders`, { method: "POST" });
   },
 };

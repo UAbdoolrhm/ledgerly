@@ -63,6 +63,7 @@ export function pageTitleFor(pathname: string): string {
     ["/payments", "Payments & balances"],
     ["/reports", "Reports"],
     ["/settings", "Settings"],
+    ["/install", "Install app"],
     ["/help", "Help & support"],
   ];
   for (const [prefix, title] of map) {

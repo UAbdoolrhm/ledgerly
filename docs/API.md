@@ -99,14 +99,19 @@ Auth write endpoints (`login`, `register`, `forgot-password`, `reset-password`,
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
-| GET | `/customers` | session | Search `?q=`, `?include_archived=`, paginated |
+| GET | `/customers` | session | Search `?q=` (name, email, or phone in any format — `0803…` finds `+234803…`), `?include_archived=`, paginated. Each row includes `total_purchases`, `outstanding_balance`, `last_purchase_at` |
 | POST | `/customers` | staff+ | Create (201) |
 | GET | `/customers/{id}` | session | Single customer |
 | PATCH | `/customers/{id}` | staff+ | Partial update |
 | DELETE | `/customers/{id}` | staff+ | **Soft archive** (`archived_at` set; sales keep working) |
 | POST | `/customers/{id}` | staff+ | Body `{ "action": "restore" }` — undo archive |
 | GET | `/customers/{id}/sales` | session | Customer's transactions with payment status |
-| GET | `/customers/{id}/summary` | session | Totals: sales, paid, balance |
+| GET | `/customers/{id}/summary` | session | Totals: `total_purchases`, `total_amount_paid`, `outstanding_balance`, `sale_count`, `most_recent_purchase`, `last_reminder_at` |
+| GET | `/customers/{id}/statement` | session | `?from=&to=` (business-local dates). Charges (completed sales) and credits (recorded payments) with `opening_balance`, running `balance` per entry and `closing_balance` (PRD §10.3) |
+| POST | `/customers/{id}/reminders` | staff+ | Prepare a balance reminder: returns `message` and `whatsapp_url`, records audit event `customer.reminder_prepared`. Never sends anything (201; 422 `no_outstanding_balance`) |
+
+Phone numbers on every resource are normalized to E.164 (`+2348031234567`) on input;
+local Nigerian input (`0803 123 4567`) uses +234 (PRD §5.7).
 
 ### Products — `/products`
 
@@ -170,13 +175,20 @@ All reports accept `?date_from=`, `?date_to=`, `?grain=day|week|month`.
 
 | Method | Path | Description |
 |---|---|---|
-| POST | `/sync/push` | Upload queued operations (`idempotency_key` per op). Returns per-op results: `applied` / `duplicate` / `conflict` |
+| POST | `/sync/push` | Upload queued operations (`idempotency_key` per op). `operation_type` is one of `sale.create`, `payment.create`, `customer.create`, `product.create`; the payload is exactly the body of the matching online endpoint. Returns per-op results: `applied` / `duplicate` (with `entity_id`) or `error` (with `error.code`, `error.message`) |
 | GET | `/sync/pull?since=<cursor>&limit=` | Server changes since cursor (≤500) for cache refresh |
 | GET | `/sync/status` | Pending counts + server cursor for the sync indicator |
 
-Conflicts (e.g., same idempotency key with different payload) are returned as
-`conflict` with a message — the client parks the entry and surfaces
-"Action needed" instead of silently retrying.
+Errors are per operation; one bad entry never fails the batch. The client retries
+`internal_error` automatically and parks every other code (a business-rule rejection
+such as an overpayment) as **Action required**, which the user resolves in
+Settings → Device storage (retry or discard). A 401 pauses the queue until the
+same user signs in again; nothing is discarded.
+
+The sale and payment payloads are pinned by `contracts/sale-create.json` and the
+status lists by `contracts/statuses.json`; tests on both sides check them. Sale,
+sale-item and payment bodies reject unknown fields (422) so a naming mismatch
+fails loudly instead of dropping data.
 
 ---
 

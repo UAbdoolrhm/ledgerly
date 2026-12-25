@@ -30,6 +30,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/empty-state";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { formatPhone } from "@/lib/phone";
+import { InstallBanner } from "@/components/install/install-guide";
 
 export default function DashboardPage() {
   const { business } = useAuth();
@@ -54,7 +56,7 @@ export default function DashboardPage() {
 
   const pendingPaymentsQuery = useQuery({
     queryKey: ["sales", "pending-payments"],
-    queryFn: () => salesService.list({ limit: 5, payment_status: "partial" }),
+    queryFn: () => salesService.list({ limit: 5, payment_status: "partially_paid" }),
   });
 
   const pendingDeliveriesQuery = useQuery({
@@ -89,6 +91,8 @@ export default function DashboardPage() {
           </>
         }
       />
+
+      <InstallBanner />
 
       {/* ---- Summary cards (PRD §4.6 Screen 3) ---- */}
       <section aria-label="Today's summary">
@@ -305,7 +309,7 @@ export default function DashboardPage() {
                           {customer.full_name}
                         </span>
                         <span className="block truncate text-[13px] text-[var(--text-secondary)]">
-                          {customer.phone_number ?? "No phone number"}
+                          {customer.phone_number ? formatPhone(customer.phone_number) : "No phone number"}
                         </span>
                       </span>
                       <ArrowRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" aria-hidden />

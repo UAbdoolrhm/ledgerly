@@ -107,10 +107,7 @@ export function saleMatchesFilters(sale: FilterableSale, filters: SalesFilterSta
   if (!withinDateRange(sale.sale_date, { from: filters.from, to: filters.to })) return false;
   if (filters.paymentStatus && filters.paymentStatus !== "all") {
     const status = sale.payment_status ?? "unpaid";
-    // "partial" also matches the API's partially_paid spelling.
-    const wanted = filters.paymentStatus === "partial" ? "partial" : filters.paymentStatus;
-    const normalized = status === "partially_paid" ? "partial" : status;
-    if (normalized !== wanted) return false;
+    if (status !== filters.paymentStatus) return false;
   }
   if (filters.deliveryStatus && filters.deliveryStatus !== "all") {
     if ((sale.delivery_status ?? "not_required") !== filters.deliveryStatus) return false;
@@ -128,24 +125,8 @@ export function activeFilterCount(filters: SalesFilterState): number {
   return n;
 }
 
-/** Build a wa.me deep link from a phone number and message (user-initiated only). */
-export function whatsappLink(phone: string | null | undefined, message = ""): string {
-  let digits = (phone ?? "").replace(/[^\d]/g, "");
-  if (!digits) return "";
-  // Convert local formats (0803…, 803…) to international without duplicating the code.
-  if (digits.startsWith("0")) digits = `234${digits.slice(1)}`;
-  else if (digits.length === 10 && !digits.startsWith("234")) digits = `234${digits}`;
-  else if (digits.startsWith("00")) digits = digits.slice(2);
-  const text = message ? `?text=${encodeURIComponent(message)}` : "";
-  return `https://wa.me/${digits}${text}`;
-}
-
-/** tel: link. */
-export function telLink(phone: string | null | undefined): string {
-  const digits = (phone ?? "").replace(/[^\d]/g, "");
-  if (!digits) return "";
-  return `tel:+${digits.startsWith("0") ? `234${digits.slice(1)}` : digits}`;
-}
+// Call / WhatsApp links live in ./phone (PRD §5.7); re-exported for existing imports.
+export { telLink, whatsappLink } from "./phone";
 
 /** Download text content as a file (CSV export etc.). */
 export function downloadFile(filename: string, content: string, mime = "text/csv;charset=utf-8"): void {

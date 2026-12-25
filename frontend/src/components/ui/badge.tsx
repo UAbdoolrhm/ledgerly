@@ -40,11 +40,8 @@ export function paymentTone(status: string | null | undefined): BadgeTone {
   switch (status) {
     case "paid":
       return "success";
-    case "partial":
     case "partially_paid":
       return "warning";
-    case "refunded":
-      return "info";
     case "voided":
       return "error";
     default:

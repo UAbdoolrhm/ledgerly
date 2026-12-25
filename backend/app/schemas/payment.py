@@ -5,12 +5,17 @@ from __future__ import annotations
 from datetime import datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.utils.money import money
 
+# Payment record statuses (PRD §5.9). No "refunded": refunds are out of the MVP.
+PAYMENT_RECORD_STATUSES = {"recorded", "voided"}
+
 
 class PaymentCreateIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     amount: Decimal = Field(gt=0, le=Decimal("99999999999999"))
     payment_method: str = Field(min_length=2, max_length=40)
     payment_date: datetime | None = None

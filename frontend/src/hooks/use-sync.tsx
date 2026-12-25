@@ -6,6 +6,7 @@ import { useBusinessSettings } from "./use-business-settings";
 import { useToast } from "@/components/ui/toast";
 import { getSyncEngine, type SyncState } from "@/offline/sync-engine";
 import { makeScope } from "@/offline/types";
+import { requestPersistentStorage } from "@/lib/platform";
 
 interface SyncContextValue {
   online: boolean;
@@ -16,6 +17,8 @@ interface SyncContextValue {
   lastSyncedAt: string | null;
   lastError: string | null;
   actionRequired: boolean;
+  /** Sync paused because the session expired; records are kept until sign-in. */
+  sessionExpired: boolean;
   /** Manually trigger a sync run (retry button). */
   syncNow: () => Promise<boolean>;
   /** Refresh counts after a local write. */
@@ -32,6 +35,7 @@ const INITIAL: SyncState = {
   lastSyncedAt: null,
   lastError: null,
   actionRequired: false,
+  sessionExpired: false,
 };
 
 /**
@@ -67,11 +71,27 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     return engine.runSync(scope);
   }, [engine, scope, signedIn]);
 
+  // Ask the browser to keep offline records (PRD §8.2). Silent where granted
+  // automatically; Settings → Device storage shows the result.
+  React.useEffect(() => {
+    if (signedIn) void requestPersistentStorage();
+  }, [signedIn]);
+
   // Initial sync when signed in.
   React.useEffect(() => {
     if (!signedIn) return;
     void engine.refresh(scope);
     void engine.runSync(scope);
+  }, [engine, scope, signedIn]);
+
+  // Sync when the app returns to the foreground (iOS has no Background Sync, PRD §8.6).
+  React.useEffect(() => {
+    if (!signedIn) return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && navigator.onLine) void engine.runSync(scope);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
   }, [engine, scope, signedIn]);
 
   // Sync when connectivity returns.
@@ -111,6 +131,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
       lastSyncedAt: state.lastSyncedAt,
       lastError: state.lastError,
       actionRequired: state.actionRequired,
+      sessionExpired: state.sessionExpired,
       syncNow,
       refreshCounts,
     }),

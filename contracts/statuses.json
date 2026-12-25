@@ -1,0 +1,7 @@
+{
+  "_comment": "Standard status vocabulary (PRD section 5.9). backend/tests/test_contract.py and frontend/src/services/__tests__/contract.test.ts check that each side's lists equal these. Change both sides together.",
+  "payment_status": ["unpaid", "partially_paid", "paid"],
+  "sale_status": ["draft", "completed", "voided"],
+  "payment_record_status": ["recorded", "voided"],
+  "delivery_status": ["not_required", "pending", "preparing", "dispatched", "delivered", "failed", "cancelled"]
+}
